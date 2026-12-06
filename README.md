@@ -80,7 +80,7 @@ Automatically analyze a failed workflow run and receive a report artifact:
 2. Change `workflows: ["CI"]` if your workflow has a different display name.
 3. Commit it to the default branch.
 
-See the [GitHub Actions setup and security guide](docs/GITHUB_ACTIONS.md).
+See the [GitHub Actions setup and security guide](docs/GITHUB_ACTIONS.md). A local MCP server is also available for coding assistants; see [MCP setup](docs/MCP.md).
 
 The action retrieves failed job and step metadata, analyzes the associated logs, writes a concise evidence-free findings summary directly into the GitHub Actions job page, and uploads `report.md`, `report.json`, and `metadata.json` as a GitHub Actions artifact. It requests `actions: read` and does not need permission to write code, comments, or pull requests.
 
@@ -121,6 +121,7 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [ ] Deeper framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [x] In-memory validation of supplied patch diffs against exact deployment-commit source
+- [x] Optional local MCP server for CI, deployment, and patch diagnostics
 - [ ] Human-approved patch application and pull-request workflow
 
 ## Design principles
