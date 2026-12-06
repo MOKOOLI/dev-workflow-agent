@@ -1,0 +1,36 @@
+{
+  "failure": {
+    "fingerprint": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "provider": "vercel",
+    "run_url": "https://vercel.com/team/project/deploy/123"
+  },
+  "source": {
+    "repository": "owner/repository",
+    "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "patch_validation": {
+    "valid": true,
+    "based_on_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "patch_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "paths": ["src/app.ts"]
+  },
+  "recovery": {
+    "commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "ci": {
+    "provider": "github-actions",
+    "run_id": "12345",
+    "url": "https://github.com/owner/repository/actions/runs/12345",
+    "conclusion": "success",
+    "commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "evidence_origin": "user_supplied"
+  },
+  "deployment": {
+    "provider": "render",
+    "deployment_id": "dep-123",
+    "url": "https://dashboard.render.com/web/service/deploys/dep-123",
+    "status": "live",
+    "commit_sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "evidence_origin": "user_supplied"
+  }
+}
