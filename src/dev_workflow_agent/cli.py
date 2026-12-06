@@ -141,7 +141,8 @@ def _format_provider_report(
 
     if output_format == "json":
         payload = json.loads(to_json(findings))
-        payload["triage"] = triage\n        payload["deployment"] = {
+        payload["triage"] = triage
+        payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
             "status": bundle.status,
