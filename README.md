@@ -120,7 +120,8 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [x] Correlate deployment commits with GitHub Actions runs and changed files
 - [ ] Deeper framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
-- [ ] Opt-in patch proposals and pull requests
+- [x] In-memory validation of supplied patch diffs against exact deployment-commit source
+- [ ] Human-approved patch application and pull-request workflow
 
 ## Design principles
 
