@@ -22,7 +22,7 @@ Example record:
 
     {
       "rule_id": "typescript-property-not-found",
-      "category": "code",
+      "category": "deployment",
       "provider": "github-actions",
       "outcome": "verified_fixed",
       "repository": "acme/web",
