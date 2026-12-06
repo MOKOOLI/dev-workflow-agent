@@ -5,6 +5,7 @@ import pytest
 
 from dev_workflow_agent.source_context import (
     fetch_github_source_context,
+    fetch_github_source_files,
     source_context_to_markdown,
 )
 
@@ -61,3 +62,27 @@ def test_markdown_states_context_is_not_a_patch():
     report = source_context_to_markdown(items)
     assert "not proposed edits" in report
     assert "const value = 1;" in report
+
+
+
+def test_fetches_exact_source_at_requested_commit_for_validation():
+    source = b"const value = 1;\\n"
+    with patch(
+        "dev_workflow_agent.source_context._get_json",
+        return_value=github_file(source),
+    ) as request:
+        result = fetch_github_source_files(
+            "token", "owner/repo", "a" * 40, ["src/app.ts"]
+        )
+    assert result == {"src/app.ts": "const value = 1;\\n"}
+    assert request.call_args.args[1] == "/repos/owner/repo/contents/src/app.ts"
+    assert request.call_args.args[2] == {"ref": "a" * 40}
+
+
+def test_exact_source_fetch_fails_closed_for_oversized_file():
+    payload = github_file(b"x" * (64 * 1024 + 1))
+    with patch("dev_workflow_agent.source_context._get_json", return_value=payload):
+        with pytest.raises(ValueError, match="Exact source"):
+            fetch_github_source_files(
+                "token", "owner/repo", "a" * 40, ["src/large.txt"]
+            )
