@@ -88,7 +88,7 @@ def build_patch_proposals(
 def proposals_to_markdown(proposals: list[dict[str, Any]]) -> str:
     lines = ["", "## Safe remediation proposals", ""]
     if not proposals:
-        return "\\n".join(lines + ["No remediation proposals were generated."])
+        return "\n".join(lines + ["No remediation proposals were generated."])
     for index, proposal in enumerate(proposals, start=1):
         lines.extend(
             [
@@ -105,4 +105,4 @@ def proposals_to_markdown(proposals: list[dict[str, Any]]) -> str:
         )
         lines.extend(f"- {check}" for check in proposal["recommended_checks"])
         lines.append("")
-    return "\\n".join(lines)
+    return "\n".join(lines)
