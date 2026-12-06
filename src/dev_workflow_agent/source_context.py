@@ -134,5 +134,6 @@ def source_context_to_markdown(items: list[dict[str, Any]]) -> str:
         lines.append(f"- Commit: {item['commit_sha']}")
         lines.append(f"- Preview lines: {item['preview_lines']}")
         lines.append(f"- Truncated: {'yes' if item['truncated'] else 'no'}")
-        lines.extend(["", "```text", item["preview"], "```"])
+        lines.append("")
+        lines.extend(f"    {line}" if line else "    " for line in item["preview"].splitlines())
     return "\n".join(lines)
