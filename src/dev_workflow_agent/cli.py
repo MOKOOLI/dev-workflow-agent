@@ -130,6 +130,11 @@ def _format_provider_report(
     github_context: GitHubCommitContext | None = None,
 ) -> str:
     findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
+    triage = build_triage(
+        findings,
+        github_context.changed_files if github_context else [],
+        github_context.workflow_runs if github_context else [],
+    )
     source = f"{bundle.provider} deployment {bundle.deployment_id} ({bundle.status})"
     if bundle.commit_sha:
         source += f" · commit {bundle.commit_sha}"
@@ -158,6 +163,7 @@ def _format_provider_report(
     report = report.replace("# CI failure analysis", "# Deployment failure analysis", 1)
     if github_context:
         report += _github_markdown(github_context)
+    report += triage_to_markdown(triage)
     return report
 
 
