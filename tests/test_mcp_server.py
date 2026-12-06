@@ -15,6 +15,8 @@ def test_mcp_server_exposes_ci_deployment_and_patch_tools():
                 "analyze_ci_log",
                 "analyze_deployment_log",
                 "validate_patch_proposal",
+                "lookup_failure_memory",
+                "record_failure_outcome",
             }
 
     asyncio.run(scenario())
@@ -107,3 +109,40 @@ def test_mcp_entrypoint_starts_stdio_transport():
     with patch.object(server, "run") as run_server:
         main()
     run_server.assert_called_once_with(transport="stdio")
+
+
+
+def test_mcp_failure_memory_records_and_finds_cross_provider_outcomes(tmp_path, monkeypatch):
+    monkeypatch.setenv("DEVWORKFLOW_MEMORY_DB", str(tmp_path / "memory.sqlite3"))
+
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            recorded = await client.call_tool(
+                "record_failure_outcome",
+                {
+                    "rule_id": "typescript-property-not-found",
+                    "category": "code",
+                    "provider": "github-actions",
+                    "outcome": "verified_fixed",
+                    "repository": "acme/web",
+                    "remediation_summary": "Corrected the API response type.",
+                    "fix_commit": "a" * 40,
+                    "evidence_refs": ["https://github.com/acme/web/actions/runs/123"],
+                },
+            )
+            assert recorded.structured_content["stored_raw_logs"] is False
+            looked_up = await client.call_tool(
+                "lookup_failure_memory",
+                {
+                    "rule_id": "typescript-property-not-found",
+                    "category": "code",
+                    "repository": "acme/web",
+                },
+            )
+            payload = looked_up.structured_content
+            assert payload["total_matches"] == 1
+            assert payload["verified_fix_count"] == 1
+            assert payload["provider_counts"] == {"github-actions": 1}
+            assert payload["verified_fix_history"][0]["fix_commit"] == "a" * 40
+
+    asyncio.run(scenario())
