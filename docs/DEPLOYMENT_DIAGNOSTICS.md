@@ -143,3 +143,18 @@ produces a finding to inspect the inferred types of both arithmetic operands.
 ## Next integration milestone
 
 Add cross-provider timeline analysis that groups related GitHub Actions and provider events by commit SHA, highlights CI-success/deploy-failure mismatches, and ranks likely root causes using only observed evidence. Keep provider and GitHub tokens read-only and separate from any future approval or remediation credentials.
+
+
+### Validate a proposed patch
+
+A developer may supply a unified diff for validation against exact source retrieved from the deployment commit:
+
+```bash
+devworkflow analyze-vercel --patch-file proposed-fix.diff
+# or
+devworkflow analyze-render --patch-file proposed-fix.diff
+```
+
+This requires `GITHUB_TOKEN` and `DEVWORKFLOW_GITHUB_REPO` (or `--github-repo`). The validator only fetches files whose paths are linked to matched diagnostic evidence and changed in the deployment commit. It checks the diff in memory against the exact commit contents, with a 64 KiB limit per source file and patch and a five-file maximum. It rejects unsafe paths, unrelated files, stale context, file creation/deletion, renames, mode changes, and binary patches.
+
+The JSON/Markdown report contains only validation status, verified paths, errors, and the source commit SHA—not the fetched source or reconstructed file contents. A valid result is **not applied**: no local file is written, no commit or pull request is created, and no deployment is triggered. Human review and approval remain mandatory. This command validates a supplied diff; it does not generate a fix.
