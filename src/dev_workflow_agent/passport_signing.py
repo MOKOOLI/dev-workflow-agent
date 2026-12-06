@@ -25,7 +25,7 @@ def _crypto():
         )
     except ImportError as exc:
         raise RuntimeError(
-            "Ed25519 support requires the signing extra: pip install dev-workflow-agent[signing]"
+            "Ed25519 support requires the signing extra: pip install -e '.[signing]' from the repository root"
         ) from exc
     return serialization, Ed25519PrivateKey, Ed25519PublicKey
 
