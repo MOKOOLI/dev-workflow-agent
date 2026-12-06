@@ -132,7 +132,7 @@ def fetch_vercel_failed_deployment(
 
     deployments = _get_json(
         "https://api.vercel.com",
-        "/v6/deployments",
+        "/v7/deployments",
         {"projectId": project_id, "teamId": team_id, "state": "ERROR", "limit": limit},
         token,
     )
