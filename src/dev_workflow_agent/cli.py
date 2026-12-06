@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import json
+import os
 import sys
 from pathlib import Path
 
 from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
+from dev_workflow_agent.providers import (
+    ProviderAPIError,
+    fetch_render_latest_deployment,
+    fetch_vercel_failed_deployment,
+)
 from dev_workflow_agent.report import to_json, to_markdown
 
 
@@ -26,11 +33,33 @@ def build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--output", type=Path, help="Write the report to this path.")
     analyze.add_argument("--max-findings", type=int, default=50)
 
-    deploy = subparsers.add_parser("analyze-deploy", help="Analyze a Vercel, Render, or generic deployment log.")
+    deploy = subparsers.add_parser(
+        "analyze-deploy", help="Analyze a Vercel, Render, or generic deployment log."
+    )
     deploy.add_argument("log_file", type=Path)
     deploy.add_argument("--format", choices=("markdown", "json"), default="markdown")
     deploy.add_argument("--output", type=Path, help="Write the report to this path.")
     deploy.add_argument("--max-findings", type=int, default=50)
+
+    vercel = subparsers.add_parser(
+        "analyze-vercel", help="Fetch and analyze the latest failed Vercel deployment."
+    )
+    vercel.add_argument("--project-id", default=os.getenv("VERCEL_PROJECT_ID"))
+    vercel.add_argument("--team-id", default=os.getenv("VERCEL_TEAM_ID"))
+    vercel.add_argument("--limit", type=int, default=5)
+    vercel.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    vercel.add_argument("--output", type=Path)
+    vercel.add_argument("--max-findings", type=int, default=50)
+
+    render = subparsers.add_parser(
+        "analyze-render", help="Fetch and analyze a Render service deployment."
+    )
+    render.add_argument("--service-id", default=os.getenv("RENDER_SERVICE_ID"))
+    render.add_argument("--owner-id", default=os.getenv("RENDER_OWNER_ID"))
+    render.add_argument("--limit", type=int, default=5)
+    render.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    render.add_argument("--output", type=Path)
+    render.add_argument("--max-findings", type=int, default=50)
     return parser
 
 
@@ -40,29 +69,90 @@ def _read_log(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def _format_provider_report(bundle, output_format: str, max_findings: int) -> str:
+    findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
+    source = f"{bundle.provider} deployment {bundle.deployment_id} ({bundle.status})"
+    if bundle.commit_sha:
+        source += f" · commit {bundle.commit_sha}"
+
+    if output_format == "json":
+        payload = json.loads(to_json(findings))
+        payload["deployment"] = {
+            "provider": bundle.provider,
+            "deployment_id": bundle.deployment_id,
+            "status": bundle.status,
+            "source": bundle.source,
+            "commit_sha": bundle.commit_sha,
+            "commit_message": bundle.commit_message,
+        }
+        return json.dumps(payload, indent=2, ensure_ascii=False)
+
+    report = to_markdown(findings, source=source)
+    return report.replace("# CI failure analysis", "# Deployment failure analysis", 1)
+
+
+def _write_report(report: str, output: Path | None) -> None:
+    if output:
+        output.write_text(report + "\n", encoding="utf-8")
+    else:
+        print(report)
+
+
 def main() -> int:
     args = build_parser().parse_args()
     try:
         if args.command == "analyze":
             findings = analyze_file(args.log_file, max_findings=args.max_findings)
-            source = str(args.log_file)
-            heading = "CI failure analysis"
-        else:
+            report = (
+                to_json(findings)
+                if args.format == "json"
+                else to_markdown(findings, source=str(args.log_file))
+            )
+            _write_report(report, args.output)
+            return 0
+
+        if args.command == "analyze-deploy":
             log_text = _read_log(args.log_file)
             findings = analyze_deployment_text(log_text, max_findings=args.max_findings)
             provider = detect_deployment_provider(log_text)
-            source = f"{args.log_file} (provider: {provider})"
-            heading = "Deployment failure analysis"
+            report = (
+                to_json(findings)
+                if args.format == "json"
+                else to_markdown(
+                    findings,
+                    source=f"{args.log_file} (provider: {provider})",
+                ).replace("# CI failure analysis", "# Deployment failure analysis", 1)
+            )
+            _write_report(report, args.output)
+            return 0
 
-        report = to_json(findings) if args.format == "json" else to_markdown(findings, source=source)
-        if args.format == "markdown":
-            report = report.replace("# CI failure analysis", f"# {heading}", 1)
-        if args.output:
-            args.output.write_text(report + "\n", encoding="utf-8")
+        if args.command == "analyze-vercel":
+            token = os.getenv("VERCEL_TOKEN")
+            if not token:
+                raise ValueError("Set VERCEL_TOKEN in the environment; never pass tokens as CLI arguments.")
+            if not args.project_id or not args.team_id:
+                raise ValueError(
+                    "Set VERCEL_PROJECT_ID and VERCEL_TEAM_ID, or pass --project-id and --team-id."
+                )
+            bundle = fetch_vercel_failed_deployment(
+                token, args.project_id, args.team_id, limit=args.limit
+            )
         else:
-            print(report)
+            token = os.getenv("RENDER_API_KEY")
+            if not token:
+                raise ValueError("Set RENDER_API_KEY in the environment; never pass keys as CLI arguments.")
+            if not args.service_id or not args.owner_id:
+                raise ValueError(
+                    "Set RENDER_SERVICE_ID and RENDER_OWNER_ID, or pass --service-id and --owner-id."
+                )
+            bundle = fetch_render_latest_deployment(
+                token, args.service_id, args.owner_id, limit=args.limit
+            )
+
+        report = _format_provider_report(bundle, args.format, args.max_findings)
+        _write_report(report, args.output)
         return 0
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, ProviderAPIError) as exc:
         print(f"devworkflow: {exc}", file=sys.stderr)
         return 2
 
