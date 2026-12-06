@@ -18,8 +18,8 @@ from dev_workflow_agent.providers import (
     fetch_vercel_failed_deployment,
 )
 from dev_workflow_agent.report import to_json, to_markdown
-from dev_workflow_agent.triage import build_triage, triage_to_markdown
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
+from dev_workflow_agent.triage import build_triage, triage_to_markdown
 
 
 def build_parser() -> argparse.ArgumentParser:
