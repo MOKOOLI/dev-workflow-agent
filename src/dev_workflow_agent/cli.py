@@ -12,6 +12,7 @@ from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
 from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
+from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
     ProviderAPIError,
@@ -21,6 +22,7 @@ from dev_workflow_agent.providers import (
 from dev_workflow_agent.report import to_json, to_markdown
 from dev_workflow_agent.source_context import (
     fetch_github_source_context,
+    fetch_github_source_files,
     source_context_to_markdown,
 )
 from dev_workflow_agent.triage import build_triage, triage_to_markdown
@@ -61,6 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
     vercel.add_argument("--github-run-limit", type=int, default=10)
     vercel.add_argument("--github-file-limit", type=int, default=50)
     vercel.add_argument("--include-source-context", action="store_true", help="Opt in to bounded, read-only previews of evidence-linked changed files.")
+    vercel.add_argument("--patch-file", type=Path, help="Validate a proposed unified diff against exact source at the deployment commit.")
 
     render = subparsers.add_parser(
         "analyze-render", help="Fetch and analyze a Render service deployment."
@@ -75,6 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--github-run-limit", type=int, default=10)
     render.add_argument("--github-file-limit", type=int, default=50)
     render.add_argument("--include-source-context", action="store_true", help="Opt in to bounded, read-only previews of evidence-linked changed files.")
+    render.add_argument("--patch-file", type=Path, help="Validate a proposed unified diff against exact source at the deployment commit.")
     return parser
 
 
@@ -136,6 +140,7 @@ def _format_provider_report(
     max_findings: int,
     github_context: GitHubCommitContext | None = None,
     source_context: list[dict] | None = None,
+    patch_validation: dict | None = None,
 ) -> str:
     findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
     triage = build_triage(
@@ -154,6 +159,8 @@ def _format_provider_report(
         payload["proposals"] = proposals
         if source_context is not None:
             payload["source_context"] = source_context
+        if patch_validation is not None:
+            payload["patch_validation"] = patch_validation
         payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
@@ -180,6 +187,15 @@ def _format_provider_report(
     report += proposals_to_markdown(proposals)
     if source_context is not None:
         report += source_context_to_markdown(source_context)
+    if patch_validation is not None:
+        report += "\n\n## Proposed patch validation\n\n"
+        report += f"- Valid: {'yes' if patch_validation['valid'] else 'no'}\n"
+        report += f"- Validated files: {patch_validation['validated_file_count']}\n"
+        report += "- Applied: no\n- Written to repository: no\n- Human approval required: yes\n"
+        for error in patch_validation["errors"]:
+            report += f"- Validation issue: {_safe_markdown(error, limit=300)}\n"
+        for path in patch_validation["paths"]:
+            report += f"- Verified path: {_safe_markdown(path, limit=300)}\n"
     return report
 
 
@@ -214,10 +230,10 @@ def main() -> int:
     try:
         if (
             args.command in {"analyze-vercel", "analyze-render"}
-            and args.include_source_context
+            and (args.include_source_context or args.patch_file)
             and not args.github_repo
         ):
-            raise ValueError("--include-source-context requires --github-repo.")
+            raise ValueError("--include-source-context and --patch-file require --github-repo.")
         if args.command == "analyze":
             findings = analyze_file(args.log_file, max_findings=args.max_findings)
             report = (
@@ -270,7 +286,8 @@ def main() -> int:
 
         github_context = _fetch_github_context(args, bundle)
         source_context = None
-        if args.include_source_context:
+        patch_validation = None
+        if args.include_source_context or args.patch_file:
             if not args.github_repo or not github_context:
                 raise ValueError("--include-source-context requires --github-repo and a GitHub commit context.")
             github_token = os.getenv("GITHUB_TOKEN")
@@ -279,11 +296,33 @@ def main() -> int:
             candidate_paths = list(dict.fromkeys(
                 path for item in triage["ranked_findings"] for path in item["related_changed_files"]
             ))
-            source_context = fetch_github_source_context(
-                github_token, github_context.repository, bundle.commit_sha, candidate_paths
-            )
+            if args.include_source_context:
+                source_context = fetch_github_source_context(
+                    github_token, github_context.repository, bundle.commit_sha, candidate_paths
+                )
+            if args.patch_file:
+                if not args.patch_file.is_file():
+                    raise FileNotFoundError(f"Patch file not found: {args.patch_file}")
+                if args.patch_file.stat().st_size > 64 * 1024:
+                    raise ValueError("Patch file exceeds the 64 KiB validation limit.")
+                patch_text = args.patch_file.read_text(encoding="utf-8")
+                exact_sources = fetch_github_source_files(
+                    github_token, github_context.repository, bundle.commit_sha, candidate_paths
+                )
+                validation = validate_unified_diff(patch_text, exact_sources, candidate_paths)
+                verified_paths = [item["path"] for item in validation["files"]]
+                patch_validation = {
+                    "valid": validation["valid"],
+                    "validated_file_count": len(verified_paths),
+                    "paths": verified_paths,
+                    "errors": validation["errors"],
+                    "applied": False,
+                    "written_to_disk": False,
+                    "requires_human_approval": True,
+                    "source_commit": bundle.commit_sha,
+                }
         report = _format_provider_report(
-            bundle, args.format, args.max_findings, github_context, source_context
+            bundle, args.format, args.max_findings, github_context, source_context, patch_validation
         )
         _write_report(report, args.output)
         return 0
