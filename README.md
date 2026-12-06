@@ -99,6 +99,16 @@ devworkflow passport verify-deployment --provider render --deployment-id dep_xxx
 
 See [live deployment verification](docs/LIVE_DEPLOYMENT_VERIFICATION.md) for the API checks and limitations.
 
+Build one Recovery Passport by fetching and checking both GitHub CI and a Vercel/Render deployment live:
+
+```bash
+export GITHUB_TOKEN="..."
+export RENDER_API_KEY="..."
+devworkflow passport create-live evidence-input.json --ci-run-id 123456789 --deployment-provider render --deployment-id dep_xxx --service-id srv_xxx --output recovery-passport.json
+```
+
+This records `complete_provider_checked_unattested` only after both live API checks succeed and both commits match. It is not a signed attestation. See [live Recovery Passport builder](docs/LIVE_RECOVERY_PASSPORT.md).
+
 ## GitHub Actions integration
 
 Automatically analyze a failed workflow run and receive a report artifact:

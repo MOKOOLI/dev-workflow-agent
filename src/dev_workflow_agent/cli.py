@@ -92,6 +92,14 @@ def build_parser() -> argparse.ArgumentParser:
     passport_create = passport_actions.add_parser("create", help="Create a recovery passport from a JSON evidence input.")
     passport_create.add_argument("input", type=Path)
     passport_create.add_argument("--output", type=Path)
+    passport_live = passport_actions.add_parser("create-live", help="Fetch GitHub and deployment evidence live, then build a Recovery Passport.")
+    passport_live.add_argument("input", type=Path, help="JSON with failure, source, patch_validation and recovery objects.")
+    passport_live.add_argument("--ci-run-id", required=True)
+    passport_live.add_argument("--deployment-provider", choices=("vercel", "render"), required=True)
+    passport_live.add_argument("--deployment-id", required=True)
+    passport_live.add_argument("--team-id", help="Required for Vercel.")
+    passport_live.add_argument("--service-id", help="Required for Render.")
+    passport_live.add_argument("--output", type=Path)
     passport_verify = passport_actions.add_parser("verify", help="Verify a recovery passport offline.")
     passport_verify.add_argument("input", type=Path)
     passport_verify.add_argument("--output", type=Path)
@@ -257,6 +265,58 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         if args.command == "passport":
+            if args.passport_action == "create-live":
+                if not args.input.is_file():
+                    raise FileNotFoundError(f"JSON input file not found: {args.input}")
+                payload = json.loads(args.input.read_text(encoding="utf-8"))
+                if not isinstance(payload, dict) or not isinstance(payload.get("source"), dict) or not isinstance(payload.get("recovery"), dict):
+                    raise ValueError("Live passport input must contain source and recovery objects.")
+                repository = payload["source"].get("repository")
+                recovery_commit = payload["recovery"].get("commit_sha")
+                if not isinstance(repository, str) or not isinstance(recovery_commit, str):
+                    raise ValueError("Live passport input requires source.repository and recovery.commit_sha strings.")
+                github_token = os.getenv("GITHUB_TOKEN")
+                if not github_token:
+                    raise ValueError("Set GITHUB_TOKEN in the environment; never pass tokens as CLI arguments.")
+                ci = verify_github_actions_run(
+                    github_token, repository, args.ci_run_id, recovery_commit
+                )
+                if args.deployment_provider == "vercel":
+                    provider_token = os.getenv("VERCEL_TOKEN")
+                    if not provider_token:
+                        raise ValueError("Set VERCEL_TOKEN in the environment; never pass tokens as CLI arguments.")
+                    if not args.team_id:
+                        raise ValueError("--team-id is required for Vercel deployment verification.")
+                    deployment = verify_vercel_deployment(
+                        provider_token, args.deployment_id, args.team_id, recovery_commit
+                    )
+                    deployment_url = f"https://api.vercel.com/v13/deployments/{args.deployment_id}"
+                else:
+                    provider_token = os.getenv("RENDER_API_KEY")
+                    if not provider_token:
+                        raise ValueError("Set RENDER_API_KEY in the environment; never pass tokens as CLI arguments.")
+                    if not args.service_id:
+                        raise ValueError("--service-id is required for Render deployment verification.")
+                    deployment = verify_render_deployment(
+                        provider_token, args.service_id, args.deployment_id, recovery_commit
+                    )
+                    deployment_url = f"https://api.render.com/v1/services/{args.service_id}/deploys/{args.deployment_id}"
+                payload["ci"] = {
+                    "provider": "github-actions", "run_id": ci["run_id"], "url": ci["url"],
+                    "conclusion": ci["conclusion"], "commit_sha": ci["commit_sha"],
+                    "evidence_origin": "provider_api", "verified": True,
+                    "verified_by": ci["verified_by"], "verified_at": ci["observed_at"],
+                }
+                payload["deployment"] = {
+                    "provider": deployment["provider"], "deployment_id": deployment["deployment_id"],
+                    "url": deployment_url, "status": deployment["status"],
+                    "commit_sha": deployment["commit_sha"], "evidence_origin": "provider_api",
+                    "verified": True, "verified_by": deployment["verified_by"],
+                    "verified_at": deployment["observed_at"],
+                }
+                result = create_passport(payload)
+                _write_report(json.dumps(result, indent=2, ensure_ascii=False), args.output)
+                return 0
             if args.passport_action == "verify-github-ci":
                 github_token = os.getenv("GITHUB_TOKEN")
                 if not github_token:

@@ -259,3 +259,74 @@ def test_vercel_cli_validates_patch_against_exact_deployment_commit(
     assert "const data = 1;" not in report_text
     assert "github-secret" not in report_text
     assert fetch_sources.call_args.args[3] == ["src/app.ts"]
+
+
+
+def test_create_live_passport_fetches_both_providers_and_writes_attested_claim(monkeypatch, tmp_path):
+    input_path = tmp_path / "live-input.json"
+    output_path = tmp_path / "live-passport.json"
+    recovery = "b" * 40
+    source = "a" * 40
+    input_path.write_text(json.dumps({
+        "failure": {
+            "fingerprint": "c" * 64,
+            "provider": "vercel",
+            "run_url": "https://vercel.com/team/project/deploy/failed",
+        },
+        "source": {"repository": "acme/app", "commit_sha": source},
+        "patch_validation": {
+            "valid": True,
+            "based_on_commit": source,
+            "patch_sha256": "d" * 64,
+            "paths": ["src/app.py"],
+        },
+        "recovery": {"commit_sha": recovery},
+    }), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_TOKEN", "github-secret")
+    monkeypatch.setenv("RENDER_API_KEY", "render-secret")
+    monkeypatch.setattr(sys, "argv", [
+        "devworkflow", "passport", "create-live", str(input_path),
+        "--ci-run-id", "123",
+        "--deployment-provider", "render",
+        "--deployment-id", "dep_123",
+        "--service-id", "srv_123",
+        "--output", str(output_path),
+    ])
+    ci = {
+        "provider": "github-actions",
+        "repository": "acme/app",
+        "run_id": "123",
+        "url": "https://github.com/acme/app/actions/runs/123",
+        "commit_sha": recovery,
+        "status": "completed",
+        "conclusion": "success",
+        "verified": True,
+        "verified_by": "github_api",
+        "observed_at": "2026-12-06T18:00:00+00:00",
+    }
+    deployment = {
+        "provider": "render",
+        "deployment_id": "dep_123",
+        "service_id": "srv_123",
+        "status": "live",
+        "commit_sha": recovery,
+        "verified": True,
+        "verified_by": "render_api",
+        "observed_at": "2026-12-06T18:01:00+00:00",
+    }
+    with (
+        patch("dev_workflow_agent.cli.verify_github_actions_run", return_value=ci) as verify_ci,
+        patch("dev_workflow_agent.cli.verify_render_deployment", return_value=deployment) as verify_deploy,
+    ):
+        assert main() == 0
+
+    passport = json.loads(output_path.read_text(encoding="utf-8"))
+    assert passport["evidence_status"] == "complete_provider_checked_unattested"
+    assert passport["ci"]["verified"] is True
+    assert passport["deployment"]["verified"] is True
+    assert passport["ci"]["commit_sha"] == recovery
+    assert passport["deployment"]["commit_sha"] == recovery
+    assert verify_ci.call_args.args[1:] == ("acme/app", "123", recovery)
+    assert verify_deploy.call_args.args[1:] == ("srv_123", "dep_123", recovery)
+    assert "github-secret" not in output_path.read_text(encoding="utf-8")
+    assert "render-secret" not in output_path.read_text(encoding="utf-8")

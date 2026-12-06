@@ -87,3 +87,40 @@ def test_rejects_invalid_patch_and_bad_fingerprint():
     payload["failure"]["fingerprint"] = "not-a-hash"
     with pytest.raises(PassportError):
         create_passport(payload)
+
+
+
+def test_records_live_provider_checks_without_claiming_signed_attestation():
+    payload = sample_payload()
+    payload["ci"].update({
+        "evidence_origin": "provider_api",
+        "verified": True,
+        "verified_by": "github_api",
+        "verified_at": "2026-12-06T18:00:00+00:00",
+    })
+    payload["deployment"].update({
+        "evidence_origin": "provider_api",
+        "verified": True,
+        "verified_by": "render_api",
+        "verified_at": "2026-12-06T18:01:00+00:00",
+    })
+    passport = create_passport(payload)
+    result = verify_passport(passport)
+    assert passport["evidence_status"] == "complete_provider_checked_unattested"
+    assert passport["ci"]["verified_by"] == "github_api"
+    assert passport["deployment"]["verified_by"] == "render_api"
+    assert result["valid"] is True
+    assert result["provider_checks_recorded"] is True
+    assert result["independently_verified"] is False
+
+
+def test_rejects_provider_check_metadata_with_wrong_issuer():
+    payload = sample_payload()
+    payload["ci"].update({
+        "evidence_origin": "provider_api",
+        "verified": True,
+        "verified_by": "render_api",
+        "verified_at": "2026-12-06T18:00:00+00:00",
+    })
+    with pytest.raises(PassportError, match="does not match the supported provider"):
+        create_passport(payload)
