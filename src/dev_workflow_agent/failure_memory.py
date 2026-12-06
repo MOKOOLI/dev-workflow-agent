@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import hashlib
-from contextlib import closing
 import json
 import os
 import re
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
