@@ -201,7 +201,7 @@ def verify_passport(passport: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(integrity, dict) or integrity.get("algorithm") != "sha256":
         return {"valid": False, "errors": ["Missing supported SHA-256 integrity record."], "independently_verified": False}
     supplied = integrity.get("digest")
-    unsigned = {key: value for key, value in passport.items() if key not in {"integrity", "verification_limits"}}
+    unsigned = {key: value for key, value in passport.items() if key not in {"integrity", "verification_limits", "signature"}}
     errors: list[str] = []
     try:
         normalized = _validate_payload(unsigned)
@@ -221,5 +221,6 @@ def verify_passport(passport: dict[str, Any]) -> dict[str, Any]:
         "evidence_status": normalized.get("evidence_status") if normalized else "invalid",
         "independently_verified": False,
         "provider_checks_recorded": normalized.get("evidence_status") == "complete_provider_checked_unattested" if normalized else False,
+        "signature_present": isinstance(passport.get("signature"), dict),
         "limitations": ["A valid checksum is not a digital signature.", "Offline verification cannot authenticate GitHub, Vercel, or Render events."],
     }
