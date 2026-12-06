@@ -195,6 +195,22 @@ class FailureMemory:
                 """,
                 (fingerprint,),
             ).fetchall()
+            provider_counts = connection.execute(
+                """
+                SELECT provider, COUNT(*) AS count
+                FROM failure_events WHERE fingerprint = ?
+                GROUP BY provider
+                """,
+                (fingerprint,),
+            ).fetchall()
+            repository_counts = connection.execute(
+                """
+                SELECT repository, COUNT(*) AS count
+                FROM failure_events WHERE fingerprint = ?
+                GROUP BY repository
+                """,
+                (fingerprint,),
+            ).fetchall()
         events = [
             {
                 "event_id": row["id"],
@@ -221,7 +237,13 @@ class FailureMemory:
             "verified_fix_count": outcome_counts.get("verified_fixed", 0),
             "verified_fix_history": verified[:5],
             "recent_events": events,
-            "repository_filter_applied": bool(repository),
+            "provider_counts": {row["provider"]: row["count"] for row in provider_counts},
+            "same_repository_match_count": sum(
+                row["count"] for row in repository_counts if repository and row["repository"] == repository
+            ),
+            "other_repository_match_count": sum(
+                row["count"] for row in repository_counts if repository and row["repository"] != repository
+            ) if repository else None,
             "limitations": [
                 "A matching rule signature is a recurring diagnostic pattern, not proof of the same root cause.",
                 "Historical outcomes are user-recorded and are not independently re-verified by this lookup.",
