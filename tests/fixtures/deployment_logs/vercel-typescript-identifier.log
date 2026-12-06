@@ -1,0 +1,2 @@
+Vercel build
+src/Panel.tsx(20,40): error TS2304: Cannot find name 'index'.

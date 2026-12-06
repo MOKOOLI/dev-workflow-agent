@@ -2,7 +2,7 @@
 
 **Turn failed CI and deployment failures into evidence-backed, reviewable fixes.**
 
-Dev Workflow Agent is an open-source developer workflow assistant. It starts with CI failure triage and now includes a first set of deterministic deployment diagnostics for Vercel and Render logs.
+Dev Workflow Agent is an open-source developer workflow assistant. It starts with CI failure triage and includes deterministic deployment diagnostics for Vercel and Render logs, with framework-aware checks for common Next.js TypeScript build failures.
 
 > Status: early alpha. Findings are heuristic signals, not confirmed root causes. Analysis is read-only and does not modify repositories or execute generated fixes.
 
@@ -26,7 +26,7 @@ devworkflow analyze-deploy path/to/deploy.log
 devworkflow analyze-deploy path/to/deploy.log --format json --output deploy-report.json
 ```
 
-The deployment analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
+The deployment analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
 
 It does not connect to Vercel or Render accounts yet; supply a log file you are authorized to analyze. Provider detection is conservative and may return `unknown`.
 
@@ -45,7 +45,7 @@ The action retrieves failed job and step metadata, analyzes the associated logs,
 ## Current capabilities
 
 - Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
-- Detects selected Vercel and Render deployment failure signatures.
+- Detects selected Vercel and Render deployment failure signatures, including Next.js TypeScript property, identifier, arithmetic, and condition diagnostics.
 - Includes matching log evidence, source log filename, and line number in findings.
 - Identifies failed GitHub Actions jobs and steps alongside log findings.
 - Produces Markdown and JSON reports plus structured workflow metadata.
@@ -70,6 +70,7 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [x] Synthetic CI failure regression corpus
 - [x] Failed job and step context in CI reports
 - [x] Initial Vercel and Render deployment log diagnostics
+- [x] Next.js TypeScript deployment diagnostics
 - [ ] Expand regression coverage with sanitized, consented real-world examples
 - [ ] Read-only Vercel and Render account integrations
 - [ ] Deeper framework-specific diagnostics

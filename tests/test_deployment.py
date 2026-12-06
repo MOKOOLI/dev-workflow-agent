@@ -20,6 +20,11 @@ from dev_workflow_agent.deployment import (
         ("render-dependency-install.log", "render-dependency-install", "render"),
         ("deployment-database-connection.log", "deployment-database-connection", "unknown"),
         ("deployment-missing-environment.log", "deployment-missing-environment", "unknown"),
+        ("vercel-typescript-property.log", "typescript-property-not-found", "vercel"),
+        ("vercel-typescript-identifier.log", "typescript-unknown-identifier", "vercel"),
+        ("vercel-typescript-arithmetic.log", "typescript-arithmetic-type", "vercel"),
+        ("vercel-typescript-truthy.log", "typescript-always-truthy", "vercel"),
+        ("vercel-nextjs-typecheck.log", "nextjs-typecheck-failed", "vercel"),
     ],
 )
 def test_deployment_regression_corpus(fixture_name, expected_rule, provider):

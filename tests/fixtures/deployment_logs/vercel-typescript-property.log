@@ -1,0 +1,2 @@
+Vercel build
+Type error: Property 'data' does not exist on type 'AlertItem[]'.
