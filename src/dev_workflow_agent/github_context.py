@@ -158,9 +158,18 @@ def verify_github_actions_run(
             "GitHub Actions run is not completed successfully; "
             f"observed status={status!r}, conclusion={conclusion!r}."
         )
+    expected_path = f"/{repository}/actions/runs/{run_id}"
+    try:
+        parsed_url = urllib.parse.urlsplit(html_url) if isinstance(html_url, str) else None
+    except ValueError:
+        parsed_url = None
     if (
-        not isinstance(html_url, str)
-        or not html_url.startswith(f"https://github.com/{repository}/actions/runs/{run_id}")
+        parsed_url is None
+        or parsed_url.scheme != "https"
+        or parsed_url.netloc != "github.com"
+        or parsed_url.path != expected_path
+        or parsed_url.username is not None
+        or parsed_url.password is not None
     ):
         raise ValueError("GitHub Actions run URL did not match the requested run.")
 
