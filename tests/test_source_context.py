@@ -66,7 +66,7 @@ def test_markdown_states_context_is_not_a_patch():
 
 
 def test_fetches_exact_source_at_requested_commit_for_validation():
-    source = b"const value = 1;\\n"
+    source = b"const value = 1;\n"
     with patch(
         "dev_workflow_agent.source_context._get_json",
         return_value=github_file(source),
@@ -74,7 +74,7 @@ def test_fetches_exact_source_at_requested_commit_for_validation():
         result = fetch_github_source_files(
             "token", "owner/repo", "a" * 40, ["src/app.ts"]
         )
-    assert result == {"src/app.ts": "const value = 1;\\n"}
+    assert result == {"src/app.ts": "const value = 1;\n"}
     assert request.call_args.args[1] == "/repos/owner/repo/contents/src/app.ts"
     assert request.call_args.args[2] == {"ref": "a" * 40}
 
