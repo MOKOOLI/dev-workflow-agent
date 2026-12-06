@@ -1,15 +1,62 @@
 # Deployment diagnostics
 
-The `analyze-deploy` command provides a local, read-only first pass over deployment logs.
+Dev Workflow Agent supports local deployment log files and optional read-only API integrations for Vercel and Render.
 
-## Usage
+## Local log usage
 
 ```bash
 devworkflow analyze-deploy path/to/deploy.log
 devworkflow analyze-deploy path/to/deploy.log --format json --output deploy-report.json
 ```
 
-The analyzer does not call provider APIs, deploy services, or change configuration. It only reads a log file supplied by the user.
+The local analyzer reads only the supplied file. It does not call provider APIs, deploy services, or change configuration.
+
+## Read-only Vercel integration
+
+The Vercel client lists deployments using the Deployments API, selects the newest failed deployment in the requested window, then retrieves its build events.
+
+1. Create a Vercel token with deployment read access.
+2. Set the token and project context in the environment:
+
+```bash
+export VERCEL_TOKEN="your-read-only-token"
+export VERCEL_PROJECT_ID="your-project-id"
+export VERCEL_TEAM_ID="your-team-id"
+devworkflow analyze-vercel --limit 5
+```
+
+Optional explicit arguments: `--project-id`, `--team-id`, `--limit`, `--format`, `--output`, and `--max-findings`.
+
+The client uses the Vercel Deployments API and the deployment events endpoint. See the [List Deployments API](https://vercel.com/docs/rest-api/deployments/list-deployments) and [Get Deployment Events API](https://vercel.com/docs/rest-api/deployments/get-deployment-events).
+
+## Read-only Render integration
+
+The Render client lists recent deploys for a service, prefers the newest failed deploy when one exists, retrieves build logs by build ID, and adds recent service event context.
+
+1. Create a Render API key scoped to the target workspace with read access to deployment information and monitoring logs/events.
+2. Set the API key, service ID, and workspace owner ID:
+
+```bash
+export RENDER_API_KEY="your-read-only-api-key"
+export RENDER_SERVICE_ID="srv-your-service-id"
+export RENDER_OWNER_ID="your-workspace-id"
+devworkflow analyze-render --limit 5
+```
+
+Optional explicit arguments: `--service-id`, `--owner-id`, `--limit`, `--format`, `--output`, and `--max-findings`.
+
+The Render API requires an API key. See the [Render API overview](https://render.com/docs/api), [List Deploys endpoint](https://api-docs.render.com/reference/list-deploys), [List Events endpoint](https://api-docs.render.com/reference/list-events), and [List Logs endpoint](https://api-docs.render.com/reference/list-logs).
+
+## Reports
+
+Both provider commands support Markdown and JSON output:
+
+```bash
+devworkflow analyze-vercel --format json --output vercel-report.json
+devworkflow analyze-render --format json --output render-report.json
+```
+
+The JSON output includes a `deployment` object with provider, deployment ID, status, source, commit SHA, and commit message when available, alongside the findings.
 
 ## Supported signatures
 
@@ -60,15 +107,18 @@ The left-hand side of an arithmetic operation must be of type 'any', 'number', '
 
 produces a finding to inspect the inferred types of both arithmetic operands.
 
-## Safety and limitations
+## Security and limitations
 
-- The command never contacts a Vercel or Render account.
-- It does not execute log content, shell commands, or proposed fixes.
-- Evidence is redacted using the same best-effort redaction layer as CI diagnostics.
-- Redaction is not guaranteed. Inspect reports before sharing them.
+- Provider access is read-only. The clients do not trigger, cancel, roll back, or modify deployments.
+- Credentials are read from environment variables, never command-line arguments, and are not included in reports.
+- The HTTP client uses HTTPS, refuses redirects, applies a 20-second timeout, and caps each response body at 10 MB.
+- The Vercel client retrieves up to 200 build events. The Render client retrieves up to 100 build log records and 50 recent service events per request.
+- Provider API rate limits and log retention apply. A deployment outside provider retention may not have retrievable logs.
+- The client may return an incomplete report if the provider returns no build ID or no log lines.
+- Evidence is redacted using the same best-effort redaction layer as CI diagnostics. Redaction is not guaranteed. Inspect reports before sharing them.
 - Unknown patterns remain unclassified; absence of findings does not mean a deployment is healthy.
 - Synthetic fixtures are used for regression tests. Real-world examples should be sanitized and contributed only with permission.
 
 ## Next integration milestone
 
-Add optional, read-only provider integrations using narrowly scoped credentials or webhooks. Fetch only the requested deployment metadata and logs, normalize them into the same diagnostic interface, and keep account credentials out of report content. No redeploy, rollback, environment-variable mutation, or source write permission should be requested for diagnosis.
+Correlate the provider deployment commit SHA with GitHub Actions runs and changed files. Keep provider tokens read-only and separate from any future approval or remediation credentials. No redeploy, rollback, environment-variable mutation, or source write permission should be requested for diagnosis.
