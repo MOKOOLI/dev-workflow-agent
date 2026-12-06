@@ -273,6 +273,8 @@ def main() -> int:
                     raise ValueError("Live passport input must contain source and recovery objects.")
                 repository = payload["source"].get("repository")
                 recovery_commit = payload["recovery"].get("commit_sha")
+                if not isinstance(repository, str) or not isinstance(recovery_commit, str):
+                    raise ValueError("Live passport input requires source.repository and recovery.commit_sha strings.")
                 github_token = os.getenv("GITHUB_TOKEN")
                 if not github_token:
                     raise ValueError("Set GITHUB_TOKEN in the environment; never pass tokens as CLI arguments.")
