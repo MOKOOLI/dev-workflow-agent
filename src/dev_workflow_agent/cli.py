@@ -13,7 +13,7 @@ from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
 from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
-from dev_workflow_agent.providers import (
+from dev_workflow_agent.source_context import fetch_github_source_context, source_context_to_markdown\nfrom dev_workflow_agent.providers import (
     ProviderAPIError,
     fetch_render_latest_deployment,
     fetch_vercel_failed_deployment,
@@ -55,7 +55,7 @@ def build_parser() -> argparse.ArgumentParser:
     vercel.add_argument("--max-findings", type=int, default=50)
     vercel.add_argument("--github-repo", default=os.getenv("DEVWORKFLOW_GITHUB_REPO"))
     vercel.add_argument("--github-run-limit", type=int, default=10)
-    vercel.add_argument("--github-file-limit", type=int, default=50)
+    vercel.add_argument("--github-file-limit", type=int, default=50)\n    vercel.add_argument("--include-source-context", action="store_true", help="Opt in to bounded, read-only previews of evidence-linked changed files.")
 
     render = subparsers.add_parser(
         "analyze-render", help="Fetch and analyze a Render service deployment."
@@ -68,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--max-findings", type=int, default=50)
     render.add_argument("--github-repo", default=os.getenv("DEVWORKFLOW_GITHUB_REPO"))
     render.add_argument("--github-run-limit", type=int, default=10)
-    render.add_argument("--github-file-limit", type=int, default=50)
+    render.add_argument("--github-file-limit", type=int, default=50)\n    render.add_argument("--include-source-context", action="store_true", help="Opt in to bounded, read-only previews of evidence-linked changed files.")
     return parser
 
 
@@ -144,7 +144,7 @@ def _format_provider_report(
     if output_format == "json":
         payload = json.loads(to_json(findings))
         payload["triage"] = triage
-        payload["proposals"] = proposals
+        payload["proposals"] = proposals\n        if source_context is not None:\n            payload["source_context"] = source_context
         payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
