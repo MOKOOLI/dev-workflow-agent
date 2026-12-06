@@ -1,3 +1,4 @@
+import json
 import zipfile
 from io import BytesIO
 from unittest.mock import patch
@@ -9,6 +10,7 @@ from action.run_workflow import (
     WorkflowLogError,
     add_job_context,
     analyze_log_archive,
+    download_run_jobs,
     download_run_logs,
     summarize_failed_jobs,
 )
@@ -53,6 +55,26 @@ def test_rejects_invalid_archive():
 def test_rejects_zero_findings_limit():
     with pytest.raises(ValueError, match="max-findings"):
         analyze_log_archive(make_archive({"job.txt": "npm ERR!"}), max_findings=0)
+
+
+def test_download_run_jobs_uses_authenticated_actions_read_endpoint():
+    response = BytesIO(json.dumps({"jobs": []}).encode("utf-8"))
+
+    class FakeOpener:
+        request = None
+
+        def open(self, request, timeout):
+            self.request = request
+            return response
+
+    fake_opener = FakeOpener()
+    with patch("action.run_workflow.urllib.request.build_opener", return_value=fake_opener):
+        payload = download_run_jobs("owner/repo", "123", "test-token")
+
+    headers = {key.lower(): value for key, value in fake_opener.request.header_items()}
+    assert payload == {"jobs": []}
+    assert fake_opener.request.full_url.endswith("/actions/runs/123/jobs?per_page=100")
+    assert headers["authorization"] == "Bearer test-token"
 
 
 def test_summarizes_only_failed_jobs_and_failed_steps():
