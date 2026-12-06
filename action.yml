@@ -1,5 +1,5 @@
 name: Dev Workflow Agent
-description: Analyze a completed GitHub Actions run and upload an evidence-backed CI failure report.
+description: Analyze a completed GitHub Actions run, publish a concise job summary, and upload an evidence-backed CI report.
 author: MOKOOLI
 inputs:
   github-token:
