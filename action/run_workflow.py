@@ -12,6 +12,7 @@ import zipfile
 from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
+from urllib.parse import urlparse
 
 from dev_workflow_agent.analyzer import Finding, analyze_text
 from dev_workflow_agent.report import to_json, to_markdown
@@ -20,15 +21,24 @@ MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024
 MAX_TOTAL_LOG_BYTES = 40 * 1024 * 1024
 MAX_SINGLE_LOG_BYTES = 10 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 500
+MAX_REDIRECTS = 3
 _REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+_REDIRECT_CODES = {301, 302, 303, 307, 308}
 
 
 class WorkflowLogError(RuntimeError):
     """Raised when workflow logs cannot be safely retrieved or parsed."""
 
 
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Expose redirects so credentials are never forwarded to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
-    """Download the ZIP archive returned by GitHub's workflow-run logs endpoint."""
+    """Download a workflow log ZIP without forwarding the API token to redirect hosts."""
     if not _REPOSITORY_PATTERN.fullmatch(repository):
         raise ValueError("repository must use owner/name format")
     if not run_id.isdigit():
@@ -37,33 +47,47 @@ def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
         raise ValueError("github-token is required")
 
     url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/logs"
-    request = urllib.request.Request(
-        url,
-        headers={
-            "Accept": "application/vnd.github+json",
-            "Authorization": f"Bearer {token}",
-            "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "dev-workflow-agent",
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=45) as response:
-            payload = response.read(MAX_DOWNLOAD_BYTES + 1)
-    except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
-            raise WorkflowLogError(
-                "GitHub denied access to workflow logs. Check that the token has actions:read permission."
-            ) from None
-        if exc.code == 404:
-            raise WorkflowLogError("Workflow run was not found or its logs are unavailable.") from None
-        raise WorkflowLogError(f"GitHub log download failed with HTTP {exc.code}.") from None
-    except (urllib.error.URLError, TimeoutError) as exc:
-        reason = exc.reason if isinstance(exc, urllib.error.URLError) else "timeout"
-        raise WorkflowLogError(f"Could not reach GitHub to download workflow logs: {reason}") from None
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "dev-workflow-agent",
+    }
+    opener = urllib.request.build_opener(_NoRedirectHandler())
 
-    if len(payload) > MAX_DOWNLOAD_BYTES:
-        raise WorkflowLogError("Workflow log archive exceeds the 30 MiB download safety limit.")
-    return payload
+    for redirect_count in range(MAX_REDIRECTS + 1):
+        request = urllib.request.Request(url, headers=headers)
+        try:
+            with opener.open(request, timeout=45) as response:
+                payload = response.read(MAX_DOWNLOAD_BYTES + 1)
+            if len(payload) > MAX_DOWNLOAD_BYTES:
+                raise WorkflowLogError("Workflow log archive exceeds the 30 MiB download safety limit.")
+            return payload
+        except urllib.error.HTTPError as exc:
+            if exc.code in _REDIRECT_CODES:
+                location = exc.headers.get("Location")
+                exc.close()
+                if not location or redirect_count >= MAX_REDIRECTS:
+                    raise WorkflowLogError("GitHub log download exceeded the redirect limit.") from None
+                parsed = urlparse(location)
+                if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+                    raise WorkflowLogError("GitHub returned an unsafe log download redirect.") from None
+                url = location
+                # A signed storage URL is sufficient; never send the GitHub bearer token to it.
+                headers = {"User-Agent": "dev-workflow-agent"}
+                continue
+            if exc.code in (401, 403):
+                raise WorkflowLogError(
+                    "GitHub denied access to workflow logs. Check that the token has actions:read permission."
+                ) from None
+            if exc.code == 404:
+                raise WorkflowLogError("Workflow run was not found or its logs are unavailable.") from None
+            raise WorkflowLogError(f"GitHub log download failed with HTTP {exc.code}.") from None
+        except (urllib.error.URLError, TimeoutError) as exc:
+            reason = exc.reason if isinstance(exc, urllib.error.URLError) else "timeout"
+            raise WorkflowLogError(f"Could not reach GitHub to download workflow logs: {reason}") from None
+
+    raise WorkflowLogError("GitHub log download exceeded the redirect limit.")
 
 
 def analyze_log_archive(
