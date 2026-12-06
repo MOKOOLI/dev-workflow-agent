@@ -19,7 +19,10 @@ from dev_workflow_agent.providers import (
     fetch_vercel_failed_deployment,
 )
 from dev_workflow_agent.report import to_json, to_markdown
-from dev_workflow_agent.source_context import fetch_github_source_context, source_context_to_markdown
+from dev_workflow_agent.source_context import (
+    fetch_github_source_context,
+    source_context_to_markdown,
+)
 from dev_workflow_agent.triage import build_triage, triage_to_markdown
 
 
