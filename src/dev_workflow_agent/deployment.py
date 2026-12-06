@@ -40,7 +40,7 @@ _DEPLOYMENT_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
         "Next.js deployment failed during TypeScript validation",
         "high",
         "Find the preceding TypeScript diagnostic with its file and line number. Fix the source type error; the final build-exit message is only a summary.",
-        re.compile(r"Failed to type check[.]|Type error:", re.I),
+        re.compile(r"Failed to type check[.]", re.I),
     ),
     (
         "vercel-missing-output-directory",
