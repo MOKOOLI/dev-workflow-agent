@@ -22,6 +22,8 @@ from dev_workflow_agent.providers import (
     ProviderAPIError,
     fetch_render_latest_deployment,
     fetch_vercel_failed_deployment,
+    verify_render_deployment,
+    verify_vercel_deployment,
 )
 from dev_workflow_agent.recovery_passport import create_passport, verify_passport
 from dev_workflow_agent.report import to_json, to_markdown
@@ -98,6 +100,13 @@ def build_parser() -> argparse.ArgumentParser:
     passport_ci.add_argument("--run-id", required=True)
     passport_ci.add_argument("--commit-sha", required=True, help="Expected recovery commit SHA.")
     passport_ci.add_argument("--output", type=Path)
+    passport_deploy = passport_actions.add_parser("verify-deployment", help="Verify a Vercel or Render deployment through its live API.")
+    passport_deploy.add_argument("--provider", choices=("vercel", "render"), required=True)
+    passport_deploy.add_argument("--deployment-id", required=True)
+    passport_deploy.add_argument("--commit-sha", required=True, help="Expected recovery commit SHA.")
+    passport_deploy.add_argument("--team-id", help="Required for Vercel.")
+    passport_deploy.add_argument("--service-id", help="Required for Render.")
+    passport_deploy.add_argument("--output", type=Path)
     return parser
 
 
@@ -255,6 +264,27 @@ def main() -> int:
                 evidence = verify_github_actions_run(
                     github_token, args.repository, args.run_id, args.commit_sha
                 )
+                _write_report(json.dumps(evidence, indent=2, ensure_ascii=False), args.output)
+                return 0
+            if args.passport_action == "verify-deployment":
+                if args.provider == "vercel":
+                    provider_token = os.getenv("VERCEL_TOKEN")
+                    if not provider_token:
+                        raise ValueError("Set VERCEL_TOKEN in the environment; never pass tokens as CLI arguments.")
+                    if not args.team_id:
+                        raise ValueError("--team-id is required for Vercel deployment verification.")
+                    evidence = verify_vercel_deployment(
+                        provider_token, args.deployment_id, args.team_id, args.commit_sha
+                    )
+                else:
+                    provider_token = os.getenv("RENDER_API_KEY")
+                    if not provider_token:
+                        raise ValueError("Set RENDER_API_KEY in the environment; never pass tokens as CLI arguments.")
+                    if not args.service_id:
+                        raise ValueError("--service-id is required for Render deployment verification.")
+                    evidence = verify_render_deployment(
+                        provider_token, args.service_id, args.deployment_id, args.commit_sha
+                    )
                 _write_report(json.dumps(evidence, indent=2, ensure_ascii=False), args.output)
                 return 0
             if not args.input.is_file():
