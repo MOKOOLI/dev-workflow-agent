@@ -82,7 +82,7 @@ def test_fetches_exact_source_at_requested_commit_for_validation():
 def test_exact_source_fetch_fails_closed_for_oversized_file():
     payload = github_file(b"x" * (64 * 1024 + 1))
     with patch("dev_workflow_agent.source_context._get_json", return_value=payload):
-        with pytest.raises(ValueError, match="Exact source"):
+        with pytest.raises(ValueError, match="64 KiB"):
             fetch_github_source_files(
                 "token", "owner/repo", "a" * 40, ["src/large.txt"]
             )
