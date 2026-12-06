@@ -1,9 +1,9 @@
 import asyncio
+from unittest.mock import patch
 
 from mcp import Client
 
 from dev_workflow_agent.mcp_server import main, server
-from unittest.mock import patch
 
 
 def test_mcp_server_exposes_ci_deployment_and_patch_tools():
