@@ -181,6 +181,61 @@ def _render_timestamp(value: Any) -> str | None:
     return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _render_event_entries(payload: Any) -> list[dict[str, Any]]:
+    """Normalize Render's cursor-wrapped and direct event response shapes."""
+    entries = payload.get("events", payload.get("data", [])) if isinstance(payload, dict) else payload
+    if not isinstance(entries, list):
+        raise ProviderAPIError("Render event response had an unexpected format.")
+    normalized: list[dict[str, Any]] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        event = item.get("event", item)
+        if isinstance(event, dict):
+            normalized.append(event)
+    return normalized
+
+
+def _find_render_build_id(
+    events: list[dict[str, Any]], deployment_id: str, commit_sha: str | None
+) -> str | None:
+    """Find a build ID from deployment-linked event metadata when the deploy omits it."""
+    for event in events:
+        details = event.get("details")
+        if not isinstance(details, dict):
+            continue
+        build_id = details.get("buildId")
+        if not isinstance(build_id, str) or not build_id:
+            continue
+        if details.get("deployId") == deployment_id:
+            return build_id
+        trigger = details.get("trigger")
+        if commit_sha and isinstance(trigger, dict) and trigger.get("newCommit") == commit_sha:
+            return build_id
+    return None
+
+
+def _render_event_lines(events: list[dict[str, Any]]) -> list[str]:
+    """Keep only bounded status metadata from Render events."""
+    lines: list[str] = []
+    for event in events:
+        event_type = event.get("type")
+        details = event.get("details")
+        if not isinstance(event_type, str):
+            continue
+        if not isinstance(details, dict):
+            lines.append(f"Render event {event_type}")
+            continue
+        statuses = [
+            f"{key}={details[key]}"
+            for key in ("buildStatus", "deployStatus", "status")
+            if isinstance(details.get(key), (str, int))
+        ]
+        suffix = f": {', '.join(statuses)}" if statuses else ""
+        lines.append(f"Render event {event_type}{suffix}")
+    return lines
+
+
 def fetch_render_latest_deployment(
     token: str,
     service_id: str,
@@ -220,24 +275,8 @@ def fetch_render_latest_deployment(
         raise ProviderAPIError("Render deployment record did not include an ID.")
     _validate_id(deployment_id, "Render deployment ID")
 
-    log_lines: list[str] = []
-    build_id = deployment.get("buildId")
-    if isinstance(build_id, str) and build_id:
-        params: dict[str, str | int | list[str]] = {
-            "ownerId": owner_id,
-            "resource": [service_id],
-            "build": [build_id],
-            "type": ["build"],
-            "limit": 100,
-        }
-        start_time = _render_timestamp(deployment.get("createdAt"))
-        end_time = _render_timestamp(deployment.get("finishedAt"))
-        if start_time:
-            params["startTime"] = start_time
-        if end_time:
-            params["endTime"] = end_time
-        log_payload = _get_json("https://api.render.com", "/v1/logs", params, token)
-        log_lines.extend(_extract_log_lines(log_payload))
+    commit = deployment.get("commit") if isinstance(deployment.get("commit"), dict) else {}
+    commit_sha = commit.get("id") if isinstance(commit.get("id"), str) else None
 
     event_payload = _get_json(
         "https://api.render.com",
@@ -245,17 +284,34 @@ def fetch_render_latest_deployment(
         {"limit": 50},
         token,
     )
-    event_lines = _extract_log_lines(event_payload)
-    if event_lines:
-        log_lines.extend(f"[Render event] {line}" for line in event_lines)
+    events = _render_event_entries(event_payload)
+    build_id = deployment.get("buildId")
+    if not isinstance(build_id, str) or not build_id:
+        build_id = _find_render_build_id(events, deployment_id, commit_sha)
 
-    commit = deployment.get("commit") if isinstance(deployment.get("commit"), dict) else {}
+    params: dict[str, str | int | list[str]] = {
+        "ownerId": owner_id,
+        "resource": [service_id],
+        "limit": 100,
+    }
+    if isinstance(build_id, str) and build_id:
+        params["build"] = [build_id]
+    start_time = _render_timestamp(deployment.get("createdAt"))
+    end_time = _render_timestamp(deployment.get("finishedAt"))
+    if start_time:
+        params["startTime"] = start_time
+    if end_time:
+        params["endTime"] = end_time
+    log_payload = _get_json("https://api.render.com", "/v1/logs", params, token)
+    log_lines = _extract_log_lines(log_payload)
+    log_lines.extend(_render_event_lines(events))
+
     return DeploymentLogBundle(
         provider="render",
         deployment_id=deployment_id,
         status=str(deployment.get("status") or "unknown"),
         source=service_id,
-        commit_sha=commit.get("id") if isinstance(commit.get("id"), str) else None,
+        commit_sha=commit_sha,
         commit_message=commit.get("message") if isinstance(commit.get("message"), str) else None,
         log_text="\n".join(log_lines),
     )
