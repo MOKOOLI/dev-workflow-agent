@@ -110,3 +110,78 @@ def test_vercel_cli_adds_optional_github_commit_context(monkeypatch, tmp_path):
     assert "github-secret" not in output.read_text(encoding="utf-8")
     assert fetch_context.call_args.args[1] == "owner/repo"
     assert fetch_context.call_args.args[2] == "abcdef1234567"
+
+
+
+def test_vercel_source_context_is_opt_in_and_added_to_report(monkeypatch, tmp_path):
+    output = tmp_path / "source-context.json"
+    monkeypatch.setenv("VERCEL_TOKEN", "vercel-secret")
+    monkeypatch.setenv("VERCEL_PROJECT_ID", "prj_123")
+    monkeypatch.setenv("VERCEL_TEAM_ID", "team_123")
+    monkeypatch.setenv("GITHUB_TOKEN", "github-secret")
+    monkeypatch.setenv("DEVWORKFLOW_GITHUB_REPO", "owner/repo")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "devworkflow",
+            "analyze-vercel",
+            "--format",
+            "json",
+            "--output",
+            str(output),
+            "--include-source-context",
+        ],
+    )
+    bundle = DeploymentLogBundle(
+        provider="vercel",
+        deployment_id="dpl_123",
+        status="ERROR",
+        source="preview.example.vercel.app",
+        commit_sha="a" * 40,
+        commit_message="type error",
+        log_text="src/app.ts:10: Property 'data' does not exist on type 'AlertItem[]'.",
+    )
+    from dev_workflow_agent.github_context import GitHubCommitContext
+
+    context = GitHubCommitContext(
+        repository="owner/repo",
+        commit_sha="a" * 40,
+        workflow_runs=[],
+        changed_files=[{"filename": "src/app.ts", "status": "modified"}],
+        total_changed_files=1,
+    )
+    preview = [{
+        "path": "src/app.ts",
+        "status": "available",
+        "commit_sha": "a" * 40,
+        "preview": "const app = true;",
+        "preview_lines": 1,
+        "truncated": False,
+        "patch_generated": False,
+    }]
+    with (
+        patch("dev_workflow_agent.cli.fetch_vercel_failed_deployment", return_value=bundle),
+        patch("dev_workflow_agent.cli.fetch_github_commit_context", return_value=context),
+        patch("dev_workflow_agent.cli.fetch_github_source_context", return_value=preview) as fetch_source,
+    ):
+        assert main() == 0
+
+    payload = json.loads(output.read_text(encoding="utf-8"))
+    assert payload["source_context"][0]["path"] == "src/app.ts"
+    assert payload["source_context"][0]["patch_generated"] is False
+    assert "github-secret" not in output.read_text(encoding="utf-8")
+    assert fetch_source.call_args.args[3] == ["src/app.ts"]
+
+
+def test_source_context_flag_requires_github_repository(monkeypatch, capsys):
+    monkeypatch.setenv("VERCEL_TOKEN", "vercel-secret")
+    monkeypatch.setenv("VERCEL_PROJECT_ID", "prj_123")
+    monkeypatch.setenv("VERCEL_TEAM_ID", "team_123")
+    monkeypatch.setenv("GITHUB_TOKEN", "github-secret")
+    monkeypatch.delenv("DEVWORKFLOW_GITHUB_REPO", raising=False)
+    monkeypatch.setattr(
+        sys, "argv", ["devworkflow", "analyze-vercel", "--include-source-context"]
+    )
+    assert main() == 2
+    assert "--github-repo" in capsys.readouterr().err

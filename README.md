@@ -56,7 +56,7 @@ devworkflow analyze-render --limit 5
 
 The command prefers the newest failed deployment in the requested window, correlates a build ID from deploy events when necessary, retrieves service logs scoped to the deployment time window, and adds recent event context. The owner ID is the Render workspace ID. You can also pass `--service-id` and `--owner-id` explicitly.
 
-Optionally correlate the deployment commit with GitHub Actions and changed files:
+Optionally correlate the deployment commit with GitHub Actions and changed files. For an additional, explicitly opt-in preview of evidence-linked changed files, add `--include-source-context` to `analyze-vercel` or `analyze-render`; this reads bounded source previews from the exact deployment commit and never generates or applies patches:
 
 ```bash
 export GITHUB_TOKEN="your-read-only-github-token"

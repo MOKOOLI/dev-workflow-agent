@@ -64,6 +64,10 @@ The same environment variables work with `analyze-render`. The report adds match
 
 Optional CLI arguments: `--github-repo`, `--github-run-limit` (1–50), and `--github-file-limit` (1–100). If `DEVWORKFLOW_GITHUB_REPO` is unset, no GitHub API calls are made.
 
+### Opt-in source context
+
+For additional investigation context, add `--include-source-context` to `analyze-vercel` or `analyze-render`. This requires GitHub commit correlation and fetches previews only for changed-file paths explicitly named in matched diagnostic evidence. The feature is read-only, limited to five files of at most 64 KiB each, previews at most 80 lines / 8,000 characters per file, and applies best-effort secret redaction. Source previews may contain proprietary code, so the option is off by default. The report labels previews as context only; it does not generate or apply patches.
+
 ## Reports
 
 Both provider commands support Markdown and JSON output:
