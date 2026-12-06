@@ -9,6 +9,7 @@ from mcp.server import MCPServer
 
 from dev_workflow_agent.analyzer import analyze_text
 from dev_workflow_agent.deployment import analyze_deployment_text
+from dev_workflow_agent.failure_memory import FailureMemory
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals
 from dev_workflow_agent.report import to_json
@@ -78,6 +79,60 @@ def validate_patch_proposal(
         "written_to_disk": False,
         "requires_human_approval": True,
     }
+
+
+
+@server.tool()
+def lookup_failure_memory(
+    rule_id: str,
+    category: str,
+    context_fingerprint: str = "",
+    repository: str = "",
+    limit: int = 10,
+) -> dict[str, Any]:
+    """Look up exact recurring failure signatures and previously recorded outcomes.
+
+    The local ledger stores no raw logs. A match is a historical lead, not proof
+    of a shared root cause and never an instruction to apply a previous fix.
+    """
+    return FailureMemory().lookup(
+        rule_id=rule_id,
+        category=category,
+        context_fingerprint=context_fingerprint,
+        repository=repository,
+        limit=limit,
+    )
+
+
+@server.tool()
+def record_failure_outcome(
+    rule_id: str,
+    category: str,
+    provider: str,
+    outcome: str,
+    repository: str = "",
+    context_fingerprint: str = "",
+    remediation_summary: str = "",
+    fix_commit: str = "",
+    evidence_refs: list[str] | None = None,
+) -> dict[str, Any]:
+    """Record a user-confirmed failure outcome in the local SQLite memory.
+
+    Use verified_fixed only after a human has checked the fix and provide at
+    least one HTTPS CI/deployment/test evidence reference. Raw logs are never
+    stored; no repository or deployment changes are made.
+    """
+    return FailureMemory().record(
+        rule_id=rule_id,
+        category=category,
+        provider=provider,
+        outcome=outcome,
+        repository=repository,
+        context_fingerprint=context_fingerprint,
+        remediation_summary=remediation_summary,
+        fix_commit=fix_commit,
+        evidence_refs=evidence_refs,
+    )
 
 
 def main() -> None:
