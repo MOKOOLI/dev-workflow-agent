@@ -11,6 +11,7 @@
   "patch_validation": {
     "valid": true,
     "based_on_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "patch_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
     "paths": ["src/app.ts"]
   },
   "recovery": {
