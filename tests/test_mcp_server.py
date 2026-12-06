@@ -2,7 +2,8 @@ import asyncio
 
 from mcp import Client
 
-from dev_workflow_agent.mcp_server import server
+from dev_workflow_agent.mcp_server import main, server
+from unittest.mock import patch
 
 
 def test_mcp_server_exposes_ci_deployment_and_patch_tools():
@@ -99,3 +100,10 @@ def test_mcp_tool_rejects_oversized_logs():
             assert result.is_error is True
 
     asyncio.run(scenario())
+
+
+
+def test_mcp_entrypoint_starts_stdio_transport():
+    with patch.object(server, "run") as run_server:
+        main()
+    run_server.assert_called_once_with(transport="stdio")
