@@ -13,13 +13,20 @@ The analyzer does not call provider APIs, deploy services, or change configurati
 
 ## Supported signatures
 
-### Vercel
+### Vercel and Next.js
 
 - Missing configured output directory
 - Function invocation failure
 - Function bundle size limit
 - Build command exits unsuccessfully
 - Selected Edge Runtime compatibility errors
+- TypeScript property does not exist on a declared type
+- TypeScript identifier cannot be resolved
+- TypeScript arithmetic operand type errors
+- TypeScript expressions flagged as always truthy
+- Next.js type-check failure summary
+
+The TypeScript findings are designed to surface the source diagnostic rather than only the final generic build-exit message. A single build can produce multiple findings; review the original source line and surrounding compiler output before changing code.
 
 ### Render
 
@@ -37,14 +44,21 @@ Provider detection is best-effort. If logs do not clearly identify a single prov
 
 ## Example
 
-A Render log containing:
+A Next.js/Vercel log containing:
 
 ```text
-Render service startup
-No open ports detected, continuing to scan...
+Type error: Property 'data' does not exist on type 'AlertItem[]'.
 ```
 
-produces a finding that recommends binding the web server to `0.0.0.0` and using the port supplied through `PORT`.
+produces a finding that recommends checking the declared value shape and whether an array is being treated as an API response wrapper.
+
+A log containing:
+
+```text
+The left-hand side of an arithmetic operation must be of type 'any', 'number', 'bigint' or an enum type.
+```
+
+produces a finding to inspect the inferred types of both arithmetic operands.
 
 ## Safety and limitations
 
