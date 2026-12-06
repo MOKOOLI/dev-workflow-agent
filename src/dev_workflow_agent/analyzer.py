@@ -42,7 +42,7 @@ _RULES: list[tuple[str, str, str, str, str, re.Pattern[str]]] = [
     ("command-not-found", "A required command is unavailable", "environment", "medium", "high", re.compile(r"(?:command not found|is not recognized as an internal or external command)", re.I)),
     ("permission-denied", "Permission denied", "environment", "high", "high", re.compile(r"Permission denied|EACCES:", re.I)),
     ("timeout", "A command or job timed out", "environment", "medium", "medium", re.compile(r"\b(timeout|timed out|ETIMEDOUT)\b", re.I)),
-    ("network-resolution", "Network or DNS request failed", "network", "medium", "medium", re.compile(r"ENOTFOUND|ECONNREFUSED|Temporary failure in name resolution", re.I)),
+    ("network-resolution", "Network or DNS request failed", "network", "medium", "medium", re.compile(r"\bENOTFOUND\b|\bECONNREFUSED\b|Temporary failure in name resolution", re.I)),
 ]
 
 

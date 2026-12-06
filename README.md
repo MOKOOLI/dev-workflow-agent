@@ -26,21 +26,26 @@ devworkflow analyze path/to/ci.log --format json --output report.json
 devworkflow analyze path/to/ci.log --output report.md
 ```
 
-Run the test suite:
+## GitHub Actions integration
 
-```bash
-python -m pip install -e ".[dev]"
-ruff check .
-pytest --cov=dev_workflow_agent --cov-report=term-missing
-```
+Automatically analyze a failed workflow run and receive a report artifact:
+
+1. Copy [the example workflow](.github/workflows/analyze-failed-workflow.example.yml) into your repository as `.github/workflows/analyze-failed-workflow.yml`.
+2. Change `workflows: ["CI"]` if your workflow has a different display name.
+3. Commit it to the default branch.
+
+See the [complete setup and security guide](docs/GITHUB_ACTIONS.md).
+
+The action downloads logs from the completed run and uploads `report.md`, `report.json`, and `metadata.json` as a GitHub Actions artifact. It requests `actions: read` and does not need permission to write code, comments, or pull requests.
 
 ## Current capabilities
 
 - Detects common Python, Node.js, TypeScript, test, permissions, timeout, and network failure signals.
-- Includes the exact matching log line and line number in each finding.
+- Includes matching log evidence, source log filename, and line number in findings.
 - Produces Markdown and JSON reports.
 - Redacts several common token and secret formats before including evidence in reports.
-- Works locally with no API key and no external service dependency.
+- Runs locally without an API key or external AI service.
+- GitHub Action downloads completed workflow logs and uploads a diagnostic artifact.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
 
@@ -55,9 +60,9 @@ CI failure investigation is the first workflow, not the final product. The plann
 - [x] Markdown and JSON reports
 - [x] Best-effort secret redaction
 - [x] Python package and CLI
-- [ ] GitHub Actions integration
-- [ ] Regression test corpus based on real, sanitized failures
-- [ ] Node.js-specific fixtures and improved diagnostics
+- [x] GitHub Actions integration
+- [ ] Sanitized regression corpus based on real failures
+- [ ] Deeper Node.js and framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [ ] Opt-in patch proposals and pull requests
 
@@ -67,7 +72,7 @@ CI failure investigation is the first workflow, not the final product. The plann
 2. **No silent changes:** analysis is read-only; no automatic commits, merges, or deployments.
 3. **Privacy by default:** redact common credential patterns before writing reports.
 4. **Fail safely:** unknown failures are reported as unknown, not guessed.
-5. **Portable:** start with local log files and GitHub Actions; avoid vendor lock-in.
+5. **Portable:** support local logs and GitHub Actions without vendor lock-in.
 
 ## Security
 

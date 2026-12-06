@@ -1,0 +1,51 @@
+name: Dev Workflow Agent
+description: Analyze a completed GitHub Actions run and upload an evidence-backed CI failure report.
+author: MOKOOLI
+inputs:
+  github-token:
+    description: GitHub token with actions:read permission for the target repository.
+    required: true
+  repository:
+    description: Repository that owns the workflow run. Defaults to the current repository.
+    required: false
+    default: ${{ github.repository }}
+  run-id:
+    description: Completed workflow run ID. Defaults to the triggering workflow_run event.
+    required: false
+    default: ${{ github.event.workflow_run.id }}
+  max-findings:
+    description: Maximum number of findings to include.
+    required: false
+    default: "50"
+  artifact-name:
+    description: Name of the uploaded diagnostic report artifact.
+    required: false
+    default: devworkflow-ci-report
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.11"
+    - name: Analyze workflow logs
+      shell: bash
+      env:
+        DEVWORKFLOW_TOKEN: ${{ inputs.github-token }}
+        DEVWORKFLOW_REPOSITORY: ${{ inputs.repository }}
+        DEVWORKFLOW_RUN_ID: ${{ inputs.run-id }}
+        DEVWORKFLOW_MAX_FINDINGS: ${{ inputs.max-findings }}
+        DEVWORKFLOW_OUTPUT_DIR: ${{ runner.temp }}/devworkflow-ci-report
+        DEVWORKFLOW_ACTION_PATH: ${{ github.action_path }}
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: python "$DEVWORKFLOW_ACTION_PATH/action/run_workflow.py"
+    - name: Upload diagnostic report
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ runner.temp }}/devworkflow-ci-report/
+        if-no-files-found: error
+        retention-days: 7
+branding:
+  icon: activity
+  color: blue
