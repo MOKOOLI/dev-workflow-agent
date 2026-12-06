@@ -20,6 +20,7 @@ from dev_workflow_agent.providers import (
     fetch_vercel_failed_deployment,
 )
 from dev_workflow_agent.report import to_json, to_markdown
+from dev_workflow_agent.recovery_passport import create_passport, verify_passport
 from dev_workflow_agent.source_context import (
     fetch_github_source_context,
     fetch_github_source_files,
@@ -79,6 +80,15 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--github-file-limit", type=int, default=50)
     render.add_argument("--include-source-context", action="store_true", help="Opt in to bounded, read-only previews of evidence-linked changed files.")
     render.add_argument("--patch-file", type=Path, help="Validate a proposed unified diff against exact source at the deployment commit.")
+
+    passport = subparsers.add_parser("passport", help="Create or verify a portable recovery evidence passport.")
+    passport_actions = passport.add_subparsers(dest="passport_action", required=True)
+    passport_create = passport_actions.add_parser("create", help="Create a recovery passport from a JSON evidence input.")
+    passport_create.add_argument("input", type=Path)
+    passport_create.add_argument("--output", type=Path)
+    passport_verify = passport_actions.add_parser("verify", help="Verify a recovery passport offline.")
+    passport_verify.add_argument("input", type=Path)
+    passport_verify.add_argument("--output", type=Path)
     return parser
 
 
@@ -228,6 +238,17 @@ def _fetch_github_context(args, bundle) -> GitHubCommitContext | None:
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        if args.command == "passport":
+            if not args.input.is_file():
+                raise FileNotFoundError(f"JSON input file not found: {args.input}")
+            payload = json.loads(args.input.read_text(encoding="utf-8"))
+            if args.passport_action == "create":
+                result = create_passport(payload)
+                _write_report(json.dumps(result, indent=2, ensure_ascii=False), args.output)
+                return 0
+            result = verify_passport(payload)
+            _write_report(json.dumps(result, indent=2, ensure_ascii=False), args.output)
+            return 0 if result.get("valid") else 1
         if (
             args.command in {"analyze-vercel", "analyze-render"}
             and (args.include_source_context or args.patch_file)
