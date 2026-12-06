@@ -9,7 +9,7 @@ Dev Workflow Agent analyzes completed GitHub Actions runs and uploads a Markdown
 3. Change `workflows: ["CI"]` if your workflow has a different display name.
 4. Commit it to the default branch.
 
-The analyzer automatically runs after the selected workflow completes with a failure. It retrieves the failed job and step metadata, downloads the completed run's logs, and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
+The analyzer automatically runs after the selected workflow completes with a failure. It retrieves the failed job and step metadata, downloads the completed run's logs, writes a concise findings summary to GitHub's job summary, and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
 
 ## Run it manually
 
@@ -26,7 +26,9 @@ This is useful for analyzing an older failed run or validating the integration b
 
 - `report.md`: failed job and step summary followed by evidence-backed log findings.
 - `report.json`: machine-readable findings, including rule IDs, severity, confidence, line numbers, and evidence.
-- `metadata.json`: repository/run identifiers, analyzed log filenames, and structured failed-job/step details.
+- `metadata.json`: repository/run identifiers, analyzed log filenames, structured failed-job/step details, and whether the job summary was written.
+
+The GitHub job summary shows finding titles, severity, rule IDs, and log line numbers without embedding raw log evidence. The full evidence remains in the artifact.
 
 ## Required permissions
 

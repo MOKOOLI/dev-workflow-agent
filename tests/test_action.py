@@ -10,9 +10,11 @@ from action.run_workflow import (
     WorkflowLogError,
     add_job_context,
     analyze_log_archive,
+    build_step_summary,
     download_run_jobs,
     download_run_logs,
     summarize_failed_jobs,
+    write_step_summary,
 )
 
 
@@ -198,3 +200,39 @@ def test_rejects_non_https_redirect():
 def test_validates_download_arguments(repository, run_id, token):
     with pytest.raises(ValueError):
         download_run_logs(repository, run_id, token)
+
+
+
+def test_step_summary_is_compact_and_does_not_embed_untrusted_log_evidence():
+    from dev_workflow_agent.analyzer import analyze_text
+
+    findings = analyze_text(
+        "ModuleNotFoundError: No module named 'requests' API_KEY=super-secret-value"
+    )
+    summary = build_step_summary(findings, 2)
+    assert "## Dev Workflow Agent" in summary
+    assert "Diagnostic signals: 1" in summary
+    assert "Failed jobs: 2" in summary
+    assert "Python dependency or module is missing" in summary
+    assert "super-secret-value" not in summary
+    assert "Evidence:" not in summary
+    assert len(summary) < 32_000
+
+
+def test_step_summary_explains_that_no_findings_is_not_proof_of_health():
+    summary = build_step_summary([], 0)
+    assert "No known failure patterns were detected." in summary
+    assert "not proof that the workflow is healthy" in summary
+
+
+def test_write_step_summary_appends_without_overwriting_existing_content(tmp_path):
+    summary_file = tmp_path / "step-summary.md"
+    summary_file.write_text("Existing job summary\n", encoding="utf-8")
+    assert write_step_summary(str(summary_file), "Dev Workflow Agent summary")
+    assert summary_file.read_text(encoding="utf-8") == (
+        "Existing job summary\nDev Workflow Agent summary\n"
+    )
+
+
+def test_write_step_summary_is_disabled_without_github_summary_path():
+    assert write_step_summary("", "summary") is False

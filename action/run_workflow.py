@@ -237,6 +237,54 @@ def analyze_log_archive(
     return findings, analyzed_files
 
 
+
+def build_step_summary(findings: list[Finding], failed_job_count: int) -> str:
+    """Build a compact GitHub job summary without embedding untrusted log evidence."""
+    lines = [
+        "## Dev Workflow Agent",
+        "",
+        f"- Diagnostic signals: {len(findings)}",
+        f"- Failed jobs: {max(0, int(failed_job_count))}",
+        "- Analysis mode: read-only; findings are hypotheses, not confirmed root causes.",
+        "",
+    ]
+    if not findings:
+        lines.extend([
+            "No known failure patterns were detected.",
+            "",
+            "This is not proof that the workflow is healthy; review the complete logs.",
+        ])
+    else:
+        lines.extend(["### Findings", ""])
+        for finding in findings[:10]:
+            title = re.sub(r"[^A-Za-z0-9 _().:/-]", "", finding.title)[:120]
+            rule_id = re.sub(r"[^a-z0-9-]", "", finding.rule_id.lower())[:80]
+            severity = finding.severity.upper()
+            if severity not in {"CRITICAL", "HIGH", "MEDIUM", "LOW"}:
+                severity = "UNKNOWN"
+            line_number = max(0, int(finding.line_number))
+            lines.append(f"- **{severity}** — {title} ({rule_id}), log line {line_number}")
+        if len(findings) > 10:
+            lines.append(f"- … and {len(findings) - 10} additional findings in the report artifact.")
+    lines.extend([
+        "",
+        "Detailed evidence is available in the devworkflow-ci-report artifact.",
+        "Secret redaction is best-effort; review reports before sharing.",
+        "",
+    ])
+    return "\n".join(lines)[:32_000]
+
+
+def write_step_summary(summary_path: str, summary: str) -> bool:
+    """Append the bounded, evidence-free summary to GitHub's job summary file."""
+    if not summary_path:
+        return False
+    with Path(summary_path).open("a", encoding="utf-8") as handle:
+        handle.write(summary)
+        handle.write("\n")
+    return True
+
+
 def main() -> int:
     token = os.environ.get("DEVWORKFLOW_TOKEN", "")
     repository = os.environ.get("DEVWORKFLOW_REPOSITORY", "")
@@ -257,6 +305,10 @@ def main() -> int:
         )
         report = add_job_context(report, failed_jobs)
         (output_dir / "report.md").write_text(report, encoding="utf-8")
+        summary_written = write_step_summary(
+            os.environ.get("GITHUB_STEP_SUMMARY", ""),
+            build_step_summary(findings, len(failed_jobs)),
+        )
         (output_dir / "report.json").write_text(to_json(findings), encoding="utf-8")
         (output_dir / "metadata.json").write_text(
             json.dumps(
@@ -268,6 +320,7 @@ def main() -> int:
                     "failed_job_count": len(failed_jobs),
                     "failed_jobs": failed_jobs,
                     "mode": "read-only",
+                    "step_summary_written": summary_written,
                 },
                 indent=2,
             ),
