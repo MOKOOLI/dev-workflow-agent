@@ -11,7 +11,7 @@ def sample_payload():
     return {
         "failure": {"fingerprint": "c" * 64, "provider": "vercel", "run_url": "https://vercel.com/team/project/deploy/1?token=secret"},
         "source": {"repository": "acme/app", "commit_sha": base},
-        "patch_validation": {"valid": True, "based_on_commit": base, "paths": ["src/app.py"]},
+        "patch_validation": {"valid": True, "based_on_commit": base, "patch_sha256": "d" * 64, "paths": ["src/app.py"]},
         "recovery": {"commit_sha": recovery},
         "ci": {"provider": "github-actions", "run_id": "123", "url": "https://github.com/acme/app/actions/runs/123", "conclusion": "success", "commit_sha": recovery, "evidence_origin": "user_supplied"},
         "deployment": {"provider": "render", "deployment_id": "dep-1", "url": "https://dashboard.render.com/web/srv/deploys/dep-1", "status": "live", "commit_sha": recovery, "evidence_origin": "user_supplied"},
