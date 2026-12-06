@@ -137,3 +137,59 @@ def source_context_to_markdown(items: list[dict[str, Any]]) -> str:
         lines.append("")
         lines.extend(f"    {line}" if line else "    " for line in item["preview"].splitlines())
     return "\n".join(lines)
+
+
+
+def fetch_github_source_files(
+    token: str,
+    repository: str,
+    commit_sha: str,
+    paths: list[str],
+) -> dict[str, str]:
+    """Fetch exact, bounded UTF-8 source for in-memory patch validation only.
+
+    The returned source must stay in memory and must never be included in reports.
+    Any unavailable or oversized candidate fails the operation closed.
+    """
+    if not _REPOSITORY_PATTERN.fullmatch(repository) or any(
+        part in {".", ".."} for part in repository.split("/")
+    ):
+        raise ValueError("Repository must use the owner/repository format.")
+    if not _COMMIT_PATTERN.fullmatch(commit_sha):
+        raise ValueError("Invalid Git commit SHA.")
+
+    unique_paths = list(dict.fromkeys(_validate_path(path) for path in paths))
+    if len(unique_paths) > _MAX_FILES:
+        raise ValueError("At most five evidence-linked files can be validated.")
+    encoded_repo = urllib.parse.quote(repository, safe="/")
+    source_files: dict[str, str] = {}
+
+    for path in unique_paths:
+        encoded_path = urllib.parse.quote(path, safe="/")
+        try:
+            payload = _get_json(
+                "https://api.github.com",
+                f"/repos/{encoded_repo}/contents/{encoded_path}",
+                {"ref": commit_sha},
+                token,
+            )
+            if not isinstance(payload, dict) or payload.get("type") != "file":
+                raise ValueError("GitHub did not return a regular file.")
+            size = payload.get("size")
+            if not isinstance(size, int) or size < 0 or size > _MAX_FILE_BYTES:
+                raise ValueError("Source file exceeds the 64 KiB validation limit.")
+            encoded = payload.get("content")
+            if payload.get("encoding") != "base64" or not isinstance(encoded, str):
+                raise ValueError("GitHub did not return base64 source content.")
+            try:
+                raw = base64.b64decode(encoded, validate=True)
+            except (binascii.Error, ValueError):
+                raise ValueError("GitHub returned invalid base64 source content.") from None
+            if len(raw) > _MAX_FILE_BYTES:
+                raise ValueError("Source file exceeds the 64 KiB validation limit.")
+            source_files[path] = raw.decode("utf-8")
+        except (ProviderAPIError, UnicodeDecodeError) as exc:
+            raise ValueError(
+                f"Exact source for {path} is unavailable at the deployment commit."
+            ) from exc
+    return source_files
