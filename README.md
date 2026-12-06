@@ -54,7 +54,7 @@ export RENDER_OWNER_ID="your-workspace-id"
 devworkflow analyze-render --limit 5
 ```
 
-The command prefers the newest failed deployment in the requested window, retrieves its build logs when a build ID is available, and adds recent service event context. The owner ID is the Render workspace ID. You can also pass `--service-id` and `--owner-id` explicitly.
+The command prefers the newest failed deployment in the requested window, correlates a build ID from deploy events when necessary, retrieves service logs scoped to the deployment time window, and adds recent event context. The owner ID is the Render workspace ID. You can also pass `--service-id` and `--owner-id` explicitly.
 
 Both commands support `--format json` and `--output report.json`. Credentials are read only from environment variables, never from command-line arguments, and are not included in reports. Keep tokens out of shell history where possible; use your operating system's secret manager or CI secret store for persistent use.
 
