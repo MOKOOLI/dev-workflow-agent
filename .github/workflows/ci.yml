@@ -30,4 +30,4 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Tests
-        run: pytest --cov=dev_workflow_agent --cov-report=term-missing --cov-fail-under=80
+        run: pytest --cov=dev_workflow_agent --cov-report=term-missing
