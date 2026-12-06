@@ -1,6 +1,6 @@
+from io import BytesIO
 from unittest.mock import patch
 from urllib.error import HTTPError
-from io import BytesIO
 
 import pytest
 
@@ -53,13 +53,12 @@ def test_vercel_client_rejects_empty_failed_deployment_list():
             fetch_vercel_failed_deployment("fake-token", "prj_123", "team_123")
 
 
-def test_fetch_render_prefers_failed_deployment_and_analyzes_build_logs():
+def test_render_correlates_failed_deploy_with_build_events_and_logs():
     deploys = [
         {
             "deploy": {
                 "id": "dep_latest",
                 "status": "live",
-                "buildId": "build_latest",
                 "createdAt": "2026-12-06T10:00:00Z",
             }
         },
@@ -67,10 +66,26 @@ def test_fetch_render_prefers_failed_deployment_and_analyzes_build_logs():
             "deploy": {
                 "id": "dep_failed",
                 "status": "build_failed",
-                "buildId": "build_failed",
                 "createdAt": "2026-12-06T09:00:00Z",
                 "finishedAt": "2026-12-06T09:05:00Z",
                 "commit": {"id": "deadbeef", "message": "broken deploy"},
+            }
+        },
+    ]
+    events = [
+        {
+            "event": {
+                "type": "build_started",
+                "details": {
+                    "buildId": "build_failed",
+                    "trigger": {"newCommit": "deadbeef"},
+                },
+            }
+        },
+        {
+            "event": {
+                "type": "deploy_ended",
+                "details": {"deployId": "dep_failed", "deployStatus": "failed"},
             }
         },
     ]
@@ -78,38 +93,43 @@ def test_fetch_render_prefers_failed_deployment_and_analyzes_build_logs():
         "dev_workflow_agent.providers._get_json",
         side_effect=[
             deploys,
-            [{"message": "Failed to install dependencies"}],
-            [{"event": {"type": "build_ended"}}],
+            events,
+            {"logs": [{"message": "Failed to install dependencies"}]},
         ],
     ) as get_json:
-        bundle = fetch_render_latest_deployment(
-            "fake-token", "srv_123", "owner_123"
-        )
+        bundle = fetch_render_latest_deployment("fake-token", "srv_123", "owner_123")
 
     assert bundle.provider == "render"
     assert bundle.deployment_id == "dep_failed"
     assert bundle.status == "build_failed"
     assert bundle.commit_sha == "deadbeef"
     assert "Failed to install dependencies" in bundle.log_text
+    assert "Render event deploy_ended" in bundle.log_text
     assert analyze_deployment_text(bundle.log_text)[0].rule_id == "render-dependency-install"
-    log_request = get_json.call_args_list[1]
+    log_request = get_json.call_args_list[2]
     assert log_request.args[2]["ownerId"] == "owner_123"
     assert log_request.args[2]["resource"] == ["srv_123"]
     assert log_request.args[2]["build"] == ["build_failed"]
+    assert "type" not in log_request.args[2]
 
 
-def test_render_client_handles_missing_build_id_with_events_only():
+def test_render_fetches_time_bounded_logs_even_when_build_id_is_missing():
     with patch(
         "dev_workflow_agent.providers._get_json",
         side_effect=[
             [{"id": "dep_123", "status": "live", "commit": {}}],
-            [{"event": {"type": "deploy_ended"}}],
+            [],
+            {"logs": []},
         ],
-    ):
+    ) as get_json:
         bundle = fetch_render_latest_deployment("fake-token", "srv_123", "owner_123")
 
     assert bundle.deployment_id == "dep_123"
     assert bundle.log_text == ""
+    log_request = get_json.call_args_list[2]
+    assert log_request.args[2]["ownerId"] == "owner_123"
+    assert log_request.args[2]["resource"] == ["srv_123"]
+    assert "build" not in log_request.args[2]
 
 
 @pytest.mark.parametrize(
@@ -139,7 +159,10 @@ def test_http_errors_never_include_credentials():
         def open(self, request, timeout):
             raise redirect
 
-    with patch("dev_workflow_agent.providers.urllib.request.build_opener", return_value=FakeOpener()):
+    with patch(
+        "dev_workflow_agent.providers.urllib.request.build_opener",
+        return_value=FakeOpener(),
+    ):
         with pytest.raises(ProviderAPIError, match="redirect refused") as error:
             _get_json("https://api.vercel.com", "/v7/deployments", {}, "do-not-print-me")
 
