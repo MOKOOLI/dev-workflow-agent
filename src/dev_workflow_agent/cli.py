@@ -18,6 +18,7 @@ from dev_workflow_agent.providers import (
     fetch_vercel_failed_deployment,
 )
 from dev_workflow_agent.report import to_json, to_markdown
+from dev_workflow_agent.triage import build_triage, triage_to_markdown
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -129,12 +130,18 @@ def _format_provider_report(
     github_context: GitHubCommitContext | None = None,
 ) -> str:
     findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
+    triage = build_triage(
+        findings,
+        github_context.changed_files if github_context else [],
+        github_context.workflow_runs if github_context else [],
+    )
     source = f"{bundle.provider} deployment {bundle.deployment_id} ({bundle.status})"
     if bundle.commit_sha:
         source += f" · commit {bundle.commit_sha}"
 
     if output_format == "json":
         payload = json.loads(to_json(findings))
+        payload["triage"] = triage
         payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
@@ -157,6 +164,7 @@ def _format_provider_report(
     report = report.replace("# CI failure analysis", "# Deployment failure analysis", 1)
     if github_context:
         report += _github_markdown(github_context)
+    report += triage_to_markdown(triage)
     return report
 
 
