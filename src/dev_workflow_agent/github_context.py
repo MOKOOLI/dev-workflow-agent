@@ -33,7 +33,10 @@ def fetch_github_commit_context(
     file_limit: int = 50,
 ) -> GitHubCommitContext:
     """Fetch read-only workflow and changed-file context for a deployment commit."""
-    if not _REPOSITORY_PATTERN.fullmatch(repository):
+    if (
+        not _REPOSITORY_PATTERN.fullmatch(repository)
+        or any(part in {".", ".."} for part in repository.split("/"))
+    ):
         raise ValueError("Repository must use the owner/repository format.")
     if not _COMMIT_PATTERN.fullmatch(commit_sha):
         raise ValueError("Invalid Git commit SHA.")
