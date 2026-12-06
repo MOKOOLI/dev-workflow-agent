@@ -11,6 +11,7 @@ from pathlib import Path
 from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
+from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
 from dev_workflow_agent.providers import (
     ProviderAPIError,
     fetch_render_latest_deployment,
@@ -50,6 +51,9 @@ def build_parser() -> argparse.ArgumentParser:
     vercel.add_argument("--format", choices=("markdown", "json"), default="markdown")
     vercel.add_argument("--output", type=Path)
     vercel.add_argument("--max-findings", type=int, default=50)
+    vercel.add_argument("--github-repo", default=os.getenv("DEVWORKFLOW_GITHUB_REPO"))
+    vercel.add_argument("--github-run-limit", type=int, default=10)
+    vercel.add_argument("--github-file-limit", type=int, default=50)
 
     render = subparsers.add_parser(
         "analyze-render", help="Fetch and analyze a Render service deployment."
@@ -60,6 +64,9 @@ def build_parser() -> argparse.ArgumentParser:
     render.add_argument("--format", choices=("markdown", "json"), default="markdown")
     render.add_argument("--output", type=Path)
     render.add_argument("--max-findings", type=int, default=50)
+    render.add_argument("--github-repo", default=os.getenv("DEVWORKFLOW_GITHUB_REPO"))
+    render.add_argument("--github-run-limit", type=int, default=10)
+    render.add_argument("--github-file-limit", type=int, default=50)
     return parser
 
 
@@ -69,7 +76,58 @@ def _read_log(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
-def _format_provider_report(bundle, output_format: str, max_findings: int) -> str:
+def _safe_markdown(value: object, *, limit: int = 200) -> str:
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    allowed = " /._:-@+"
+    return "".join(char if char.isalnum() or char in allowed else " " for char in text)[:limit]
+
+
+def _github_markdown(context: GitHubCommitContext) -> str:
+    lines = [
+        "",
+        "## GitHub commit correlation",
+        "",
+        f"- Repository: {_safe_markdown(context.repository)}",
+        f"- Commit: {_safe_markdown(context.commit_sha)}",
+        "",
+        "### CI workflow runs",
+    ]
+    if context.workflow_runs:
+        for run in context.workflow_runs:
+            name = _safe_markdown(run.get("name", "Workflow"))
+            status = _safe_markdown(run.get("status", "unknown"))
+            conclusion = _safe_markdown(run.get("conclusion") or "pending")
+            url = run.get("html_url")
+            if isinstance(url, str) and url.startswith("https://github.com/"):
+                lines.append(f"- [{name}]({url}) — {status} / {conclusion}")
+            else:
+                lines.append(f"- **{name}** — {status} / {conclusion}")
+    else:
+        lines.append("- No Actions runs were returned for this commit.")
+
+    lines.extend(["", "### Changed files"])
+    if context.changed_files:
+        for item in context.changed_files:
+            filename = _safe_markdown(item.get("filename", "unknown"), limit=300)
+            status = _safe_markdown(item.get("status", "modified"))
+            additions = item.get("additions", 0)
+            deletions = item.get("deletions", 0)
+            lines.append(f"- {filename} — {status}, +{additions}/-{deletions}")
+        if context.total_changed_files > len(context.changed_files):
+            lines.append(
+                f"- … and {context.total_changed_files - len(context.changed_files)} more files."
+            )
+    else:
+        lines.append("- No changed files were returned for this commit.")
+    return "\n".join(lines)
+
+
+def _format_provider_report(
+    bundle,
+    output_format: str,
+    max_findings: int,
+    github_context: GitHubCommitContext | None = None,
+) -> str:
     findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
     source = f"{bundle.provider} deployment {bundle.deployment_id} ({bundle.status})"
     if bundle.commit_sha:
@@ -85,10 +143,21 @@ def _format_provider_report(bundle, output_format: str, max_findings: int) -> st
             "commit_sha": bundle.commit_sha,
             "commit_message": bundle.commit_message,
         }
+        if github_context:
+            payload["github"] = {
+                "repository": github_context.repository,
+                "commit_sha": github_context.commit_sha,
+                "workflow_runs": github_context.workflow_runs,
+                "changed_files": github_context.changed_files,
+                "total_changed_files": github_context.total_changed_files,
+            }
         return json.dumps(payload, indent=2, ensure_ascii=False)
 
     report = to_markdown(findings, source=source)
-    return report.replace("# CI failure analysis", "# Deployment failure analysis", 1)
+    report = report.replace("# CI failure analysis", "# Deployment failure analysis", 1)
+    if github_context:
+        report += _github_markdown(github_context)
+    return report
 
 
 def _write_report(report: str, output: Path | None) -> None:
@@ -96,6 +165,25 @@ def _write_report(report: str, output: Path | None) -> None:
         output.write_text(report + "\n", encoding="utf-8")
     else:
         print(report)
+
+
+def _fetch_github_context(args, bundle) -> GitHubCommitContext | None:
+    if not args.github_repo:
+        return None
+    token = os.getenv("GITHUB_TOKEN")
+    if not token:
+        raise ValueError(
+            "Set GITHUB_TOKEN for optional commit correlation; never pass tokens as CLI arguments."
+        )
+    if not bundle.commit_sha:
+        raise ValueError("The selected deployment did not include a Git commit SHA to correlate.")
+    return fetch_github_commit_context(
+        token,
+        args.github_repo,
+        bundle.commit_sha,
+        run_limit=args.github_run_limit,
+        file_limit=args.github_file_limit,
+    )
 
 
 def main() -> int:
@@ -149,7 +237,10 @@ def main() -> int:
                 token, args.service_id, args.owner_id, limit=args.limit
             )
 
-        report = _format_provider_report(bundle, args.format, args.max_findings)
+        github_context = _fetch_github_context(args, bundle)
+        report = _format_provider_report(
+            bundle, args.format, args.max_findings, github_context
+        )
         _write_report(report, args.output)
         return 0
     except (OSError, UnicodeError, ValueError, ProviderAPIError) as exc:
