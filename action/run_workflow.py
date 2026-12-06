@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -19,6 +20,7 @@ MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024
 MAX_TOTAL_LOG_BYTES = 40 * 1024 * 1024
 MAX_SINGLE_LOG_BYTES = 10 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 500
+_REPOSITORY_PATTERN = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
 class WorkflowLogError(RuntimeError):
@@ -27,7 +29,7 @@ class WorkflowLogError(RuntimeError):
 
 def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
     """Download the ZIP archive returned by GitHub's workflow-run logs endpoint."""
-    if not repository or "/" not in repository or repository.startswith("/") or repository.endswith("/"):
+    if not _REPOSITORY_PATTERN.fullmatch(repository):
         raise ValueError("repository must use owner/name format")
     if not run_id.isdigit():
         raise ValueError("run-id must be a numeric GitHub Actions run ID")
@@ -56,15 +58,21 @@ def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
             raise WorkflowLogError("Workflow run was not found or its logs are unavailable.") from None
         raise WorkflowLogError(f"GitHub log download failed with HTTP {exc.code}.") from None
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise WorkflowLogError(f"Could not reach GitHub to download workflow logs: {exc.reason if isinstance(exc, urllib.error.URLError) else 'timeout'}") from None
+        reason = exc.reason if isinstance(exc, urllib.error.URLError) else "timeout"
+        raise WorkflowLogError(f"Could not reach GitHub to download workflow logs: {reason}") from None
 
     if len(payload) > MAX_DOWNLOAD_BYTES:
         raise WorkflowLogError("Workflow log archive exceeds the 30 MiB download safety limit.")
     return payload
 
 
-def analyze_log_archive(archive_bytes: bytes, *, max_findings: int = 50) -> tuple[list[Finding], list[str]]:
+def analyze_log_archive(
+    archive_bytes: bytes, *, max_findings: int = 50
+) -> tuple[list[Finding], list[str]]:
     """Analyze text logs from a ZIP archive without extracting files to disk."""
+    if max_findings < 1:
+        raise ValueError("max-findings must be at least 1")
+
     findings: list[Finding] = []
     analyzed_files: list[str] = []
     total_bytes = 0
@@ -90,10 +98,12 @@ def analyze_log_archive(archive_bytes: bytes, *, max_findings: int = 50) -> tupl
                 raw = archive.read(item)
             except (OSError, RuntimeError, zipfile.BadZipFile):
                 continue
-            text = raw.decode("utf-8", errors="replace")
+            log_text = raw.decode("utf-8", errors="replace")
             analyzed_files.append(item.filename)
-            for finding in analyze_text(text, max_findings=max_findings):
-                findings.append(replace(finding, evidence=f"[{item.filename}] {finding.evidence}"))
+            for finding in analyze_text(log_text, max_findings=max_findings):
+                findings.append(
+                    replace(finding, evidence=f"[{item.filename}] {finding.evidence}")
+                )
                 if len(findings) >= max_findings:
                     return findings, analyzed_files
 
@@ -131,7 +141,10 @@ def main() -> int:
             ),
             encoding="utf-8",
         )
-        print(f"Dev Workflow Agent analyzed {len(analyzed_files)} log files and found {len(findings)} matching signals.")
+        print(
+            f"Dev Workflow Agent analyzed {len(analyzed_files)} log files "
+            f"and found {len(findings)} matching signals."
+        )
         print("Reports are being uploaded as a workflow artifact.")
         return 0
     except (OSError, ValueError, WorkflowLogError) as exc:
