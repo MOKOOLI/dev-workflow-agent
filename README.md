@@ -1,10 +1,10 @@
 # Dev Workflow Agent
 
-**Turn failed CI runs into evidence-backed, reviewable fixes.**
+**Turn failed CI and deployment failures into evidence-backed, reviewable fixes.**
 
-Dev Workflow Agent is an open-source developer workflow assistant. The first milestone focuses on CI failure triage: identify known failure patterns in build logs, show matching evidence, redact common secrets, and produce Markdown or JSON reports.
+Dev Workflow Agent is an open-source developer workflow assistant. It starts with CI failure triage and now includes a first set of deterministic deployment diagnostics for Vercel and Render logs.
 
-> Status: early alpha. Findings are heuristic signals, not confirmed root causes. The analyzer is read-only and does not modify repositories or execute generated fixes.
+> Status: early alpha. Findings are heuristic signals, not confirmed root causes. Analysis is read-only and does not modify repositories or execute generated fixes.
 
 ## Quick start
 
@@ -19,12 +19,16 @@ python -m pip install -e .
 devworkflow analyze path/to/ci.log
 ```
 
-Generate JSON or save a report:
+Analyze a deployment log:
 
 ```bash
-devworkflow analyze path/to/ci.log --format json --output report.json
-devworkflow analyze path/to/ci.log --output report.md
+devworkflow analyze-deploy path/to/deploy.log
+devworkflow analyze-deploy path/to/deploy.log --format json --output deploy-report.json
 ```
+
+The deployment analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
+
+It does not connect to Vercel or Render accounts yet; supply a log file you are authorized to analyze. Provider detection is conservative and may return `unknown`.
 
 ## GitHub Actions integration
 
@@ -34,25 +38,26 @@ Automatically analyze a failed workflow run and receive a report artifact:
 2. Change `workflows: ["CI"]` if your workflow has a different display name.
 3. Commit it to the default branch.
 
-See the [complete setup and security guide](docs/GITHUB_ACTIONS.md).
+See the [GitHub Actions setup and security guide](docs/GITHUB_ACTIONS.md).
 
 The action retrieves failed job and step metadata, analyzes the associated logs, and uploads `report.md`, `report.json`, and `metadata.json` as a GitHub Actions artifact. It requests `actions: read` and does not need permission to write code, comments, or pull requests.
 
 ## Current capabilities
 
 - Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
+- Detects selected Vercel and Render deployment failure signatures.
 - Includes matching log evidence, source log filename, and line number in findings.
 - Identifies failed GitHub Actions jobs and steps alongside log findings.
 - Produces Markdown and JSON reports plus structured workflow metadata.
 - Redacts several common token and secret formats before including evidence in reports.
 - Runs locally without an API key or external AI service.
-- Includes a synthetic regression corpus to guard against known false positives and missed patterns.
+- Includes synthetic regression corpora for CI and deployment diagnostics.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
 
 ## Product direction
 
-CI failure investigation is the first workflow, not the final product. The planned direction is a developer workflow agent that connects repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes.
+The goal is a developer workflow agent that correlates repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes. Provider account integrations will be added only with scoped permissions and explicit user authorization.
 
 ## Roadmap
 
@@ -64,8 +69,10 @@ CI failure investigation is the first workflow, not the final product. The plann
 - [x] GitHub Actions integration
 - [x] Synthetic CI failure regression corpus
 - [x] Failed job and step context in CI reports
+- [x] Initial Vercel and Render deployment log diagnostics
 - [ ] Expand regression coverage with sanitized, consented real-world examples
-- [ ] Deeper Node.js and framework-specific diagnostics
+- [ ] Read-only Vercel and Render account integrations
+- [ ] Deeper framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [ ] Opt-in patch proposals and pull requests
 
