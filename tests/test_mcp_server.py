@@ -145,4 +145,22 @@ def test_mcp_failure_memory_records_and_finds_cross_provider_outcomes(tmp_path, 
             assert payload["provider_counts"] == {"github-actions": 1}
             assert payload["verified_fix_history"][0]["fix_commit"] == "a" * 40
 
+            analyzed = await client.call_tool(
+                "analyze_deployment_log",
+                {
+                    "log_text": (
+                        "Property 'items' does not exist on type 'AlertItem[]'."
+                    ),
+                    "include_memory": True,
+                },
+            )
+            analysis_payload = analyzed.structured_content
+            assert "typescript-property-not-found" in analysis_payload["failure_memory"]
+            assert (
+                analysis_payload["failure_memory"]["typescript-property-not-found"][
+                    "verified_fix_count"
+                ]
+                == 1
+            )
+
     asyncio.run(scenario())
