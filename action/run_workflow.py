@@ -178,14 +178,14 @@ def add_job_context(report: str, failed_jobs: list[dict[str, object]]) -> str:
     if not failed_jobs:
         lines.extend(["GitHub did not report a failed job in the returned job metadata.", ""])
     for job in failed_jobs:
-        name = _bounded_text(job.get("name")).replace("`", "\\`")
+        name = _bounded_text(job.get("name")).replace("`", "'")
         conclusion = _bounded_text(job.get("conclusion"))
-        lines.append(f"- **{name}** — {conclusion}")
+        lines.append(f"- Job: `{name}` — `{conclusion}`")
         steps = job.get("failed_steps")
         if isinstance(steps, list) and steps:
             for step in steps:
                 if isinstance(step, dict):
-                    step_name = _bounded_text(step.get("name")).replace("`", "\\`")
+                    step_name = _bounded_text(step.get("name")).replace("`", "'")
                     lines.append(f"  - Failed step: `{step_name}`")
         else:
             lines.append("  - No failed step detail was returned.")
