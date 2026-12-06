@@ -31,7 +31,7 @@ The client uses the Vercel Deployments API and the deployment events endpoint. S
 
 ## Read-only Render integration
 
-The Render client lists recent deploys for a service, prefers the newest failed deploy when one exists, retrieves build logs by build ID, and adds recent service event context.
+The Render client lists recent deploys for a service, prefers the newest failed deploy when one exists, correlates a build ID from event metadata when the deploy record omits it, retrieves logs for the deployment time window (and narrows by build ID when available), and adds recent service event context.
 
 1. Create a Render API key scoped to the target workspace with read access to deployment information and monitoring logs/events.
 2. Set the API key, service ID, and workspace owner ID:
@@ -112,7 +112,7 @@ produces a finding to inspect the inferred types of both arithmetic operands.
 - Provider access is read-only. The clients do not trigger, cancel, roll back, or modify deployments.
 - Credentials are read from environment variables, never command-line arguments, and are not included in reports.
 - The HTTP client uses HTTPS, refuses redirects, applies a 20-second timeout, and caps each response body at 10 MB.
-- The Vercel client retrieves up to 200 build events. The Render client retrieves up to 100 build log records and 50 recent service events per request.
+- The Vercel client retrieves up to 200 build events. The Render client retrieves up to 100 log records for the deployment time window and 50 recent service events per request.
 - Provider API rate limits and log retention apply. A deployment outside provider retention may not have retrievable logs.
 - The client may return an incomplete report if the provider returns no build ID or no log lines.
 - Evidence is redacted using the same best-effort redaction layer as CI diagnostics. Redaction is not guaranteed. Inspect reports before sharing them.
