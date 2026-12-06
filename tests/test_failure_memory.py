@@ -117,3 +117,36 @@ def test_failure_memory_database_permissions_are_restricted(tmp_path: Path):
     FailureMemory(database)
     assert database.exists()
     assert database.stat().st_mode & 0o077 == 0
+
+
+
+def test_evidence_reference_query_and_fragment_are_not_persisted(tmp_path: Path):
+    memory = FailureMemory(tmp_path / "memory.sqlite3")
+    memory.record(
+        rule_id="python-missing-module",
+        category="dependency",
+        provider="github-actions",
+        outcome="verified_fixed",
+        evidence_refs=[
+            "https://github.com/acme/web/actions/runs/123?token=private-value#summary"
+        ],
+    )
+    result = memory.lookup(
+        rule_id="python-missing-module",
+        category="dependency",
+    )
+    saved = result["verified_fix_history"][0]["evidence_refs"][0]
+    assert saved == "https://github.com/acme/web/actions/runs/123"
+    assert "private-value" not in saved
+
+
+def test_evidence_reference_rejects_embedded_credentials(tmp_path: Path):
+    memory = FailureMemory(tmp_path / "memory.sqlite3")
+    with pytest.raises(ValueError, match="credential-free HTTPS"):
+        memory.record(
+            rule_id="python-missing-module",
+            category="dependency",
+            provider="github-actions",
+            outcome="verified_fixed",
+            evidence_refs=["https://user:password@example.com/run/123"],
+        )
