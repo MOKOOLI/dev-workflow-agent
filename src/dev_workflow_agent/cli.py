@@ -212,6 +212,12 @@ def _fetch_github_context(args, bundle) -> GitHubCommitContext | None:
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        if (
+            args.command in {"analyze-vercel", "analyze-render"}
+            and args.include_source_context
+            and not args.github_repo
+        ):
+            raise ValueError("--include-source-context requires --github-repo.")
         if args.command == "analyze":
             findings = analyze_file(args.log_file, max_findings=args.max_findings)
             report = (
