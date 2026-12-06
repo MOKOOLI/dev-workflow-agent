@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import urllib.parse
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from dev_workflow_agent.providers import _get_json
@@ -183,4 +184,5 @@ def verify_github_actions_run(
         "conclusion": conclusion,
         "verified_by": "github_api",
         "verified": True,
+        "observed_at": datetime.now(UTC).isoformat(),
     }
