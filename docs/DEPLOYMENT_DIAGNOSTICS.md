@@ -47,6 +47,23 @@ Optional explicit arguments: `--service-id`, `--owner-id`, `--limit`, `--format`
 
 The Render API requires an API key. See the [Render API overview](https://render.com/docs/api), [List Deploys endpoint](https://api-docs.render.com/reference/list-deploys), [List Events endpoint](https://api-docs.render.com/reference/list-events), and [List Logs endpoint](https://api-docs.render.com/reference/list-logs).
 
+## Optional GitHub commit correlation
+
+Both provider commands can correlate the deployment commit SHA with GitHub Actions workflow runs and the files changed in that commit.
+
+1. Create a fine-grained GitHub token with **Actions: read** and **Contents: read** access to the target repository.
+2. Set the token and repository:
+
+```bash
+export GITHUB_TOKEN="your-read-only-github-token"
+export DEVWORKFLOW_GITHUB_REPO="owner/repository"
+devworkflow analyze-vercel --format json --output correlated-report.json
+```
+
+The same environment variables work with `analyze-render`. The report adds matching workflow names, statuses/conclusions, run links, and a bounded list of changed filenames with additions/deletions. It does not retrieve source patches or file contents.
+
+Optional CLI arguments: `--github-repo`, `--github-run-limit` (1–50), and `--github-file-limit` (1–100). If `DEVWORKFLOW_GITHUB_REPO` is unset, no GitHub API calls are made.
+
 ## Reports
 
 Both provider commands support Markdown and JSON output:
@@ -56,7 +73,7 @@ devworkflow analyze-vercel --format json --output vercel-report.json
 devworkflow analyze-render --format json --output render-report.json
 ```
 
-The JSON output includes a `deployment` object with provider, deployment ID, status, source, commit SHA, and commit message when available, alongside the findings.
+The JSON output includes a `deployment` object with provider, deployment ID, status, source, commit SHA, and commit message when available, alongside the findings. When GitHub correlation is enabled, it also includes a `github` object with workflow runs and changed-file metadata.
 
 ## Supported signatures
 
@@ -121,4 +138,4 @@ produces a finding to inspect the inferred types of both arithmetic operands.
 
 ## Next integration milestone
 
-Correlate the provider deployment commit SHA with GitHub Actions runs and changed files. Keep provider tokens read-only and separate from any future approval or remediation credentials. No redeploy, rollback, environment-variable mutation, or source write permission should be requested for diagnosis.
+Add cross-provider timeline analysis that groups related GitHub Actions and provider events by commit SHA, highlights CI-success/deploy-failure mismatches, and ranks likely root causes using only observed evidence. Keep provider and GitHub tokens read-only and separate from any future approval or remediation credentials.
