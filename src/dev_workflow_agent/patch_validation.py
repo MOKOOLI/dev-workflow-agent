@@ -8,8 +8,8 @@ from typing import Any
 _MAX_PATCH_BYTES = 64 * 1024
 _MAX_SOURCE_BYTES = 64 * 1024
 _MAX_FILES = 5
-_PATH_PATTERN = re.compile(r"^[^\\x00]+$")
-_HUNK_PATTERN = re.compile(r"^@@ -(\\d+)(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@(?: .*)?$")
+_PATH_PATTERN = re.compile(r"^[^\x00]+$")
+_HUNK_PATTERN = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(?: .*)?$")
 
 
 class PatchValidationError(ValueError):
@@ -22,7 +22,7 @@ def _validate_path(path: str) -> str:
         or not path
         or len(path) > 500
         or path.startswith("/")
-        or "\\\\" in path
+        or "\\" in path
         or not _PATH_PATTERN.fullmatch(path)
         or any(part in {"", ".", ".."} for part in path.split("/"))
     ):
@@ -33,7 +33,7 @@ def _validate_path(path: str) -> str:
 def _parse_header_path(line: str, prefix: str) -> str:
     if not line.startswith(prefix):
         raise PatchValidationError("Unified diff is missing a valid file header.")
-    raw_path = line[len(prefix) :].split("\\t", 1)[0]
+    raw_path = line[len(prefix) :].split(chr(9), 1)[0]
     if not raw_path.startswith(("a/", "b/")):
         raise PatchValidationError("Patch file headers must use a/ and b/ repository paths.")
     return _validate_path(raw_path[2:])
@@ -56,6 +56,7 @@ def _apply_file_diff(
             raise PatchValidationError("Patch contains an invalid unified-diff hunk header.")
         old_start = int(match.group(1))
         old_count = int(match.group(2) or "1")
+        new_start = int(match.group(3))
         new_count = int(match.group(4) or "1")
         if old_count == 0 and new_count == 0:
             raise PatchValidationError("Empty diff hunks are not allowed.")
@@ -63,6 +64,9 @@ def _apply_file_diff(
         target = old_start if old_count == 0 else old_start - 1
         if target < source_cursor or target > len(source_lines):
             raise PatchValidationError("Patch hunks overlap or point outside the source file.")
+        expected_new_start = len(output_lines) if new_count == 0 else len(output_lines) + 1
+        if new_start != expected_new_start:
+            raise PatchValidationError("Patch hunk new-line position is inconsistent.")
 
         output_lines.extend(source_lines[source_cursor:target])
         old_segment: list[str] = []
@@ -76,7 +80,7 @@ def _apply_file_diff(
                 raise PatchValidationError("Patch hunk ended before its declared line counts.")
             line = lines[index]
             index += 1
-            if line.startswith("\\\\ No newline at end of file"):
+            if line.startswith(chr(92) + " No newline at end of file"):
                 continue
             if not line:
                 raise PatchValidationError("Patch hunk contains a line without a diff marker.")
@@ -99,7 +103,7 @@ def _apply_file_diff(
             if old_seen > old_count or new_seen > new_count:
                 raise PatchValidationError("Patch hunk exceeds its declared line counts.")
 
-        while index < len(lines) and lines[index].startswith("\\\\ No newline at end of file"):
+        while index < len(lines) and lines[index].startswith(chr(92) + " No newline at end of file"):
             index += 1
 
         expected = source_lines[target : target + old_count]
@@ -112,9 +116,9 @@ def _apply_file_diff(
     if hunk_count == 0 or not changed:
         raise PatchValidationError("Each file must contain at least one real change.")
     output_lines.extend(source_lines[source_cursor:])
-    new_text = "\\n".join(output_lines)
-    if source_text.endswith("\\n"):
-        new_text += "\\n"
+    new_text = "\n".join(output_lines)
+    if source_text.endswith("\n"):
+        new_text += "\n"
     return new_text, index, changed
 
 
