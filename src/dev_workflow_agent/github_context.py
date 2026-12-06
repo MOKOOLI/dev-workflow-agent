@@ -106,3 +106,72 @@ def fetch_github_commit_context(
         changed_files=changed_files,
         total_changed_files=len(raw_files),
     )
+
+
+
+def verify_github_actions_run(
+    token: str,
+    repository: str,
+    run_id: str,
+    expected_commit_sha: str,
+) -> dict[str, Any]:
+    """Fetch one GitHub Actions run and verify its repository, commit and success state.
+
+    This checks live GitHub API metadata. It does not prove that a deployment
+    succeeded or that a validated patch is present in the commit.
+    """
+    if (
+        not _REPOSITORY_PATTERN.fullmatch(repository)
+        or any(part in {".", ".."} for part in repository.split("/"))
+    ):
+        raise ValueError("Repository must use the owner/repository format.")
+    if not isinstance(run_id, str) or not re.fullmatch(r"[0-9]{1,20}", run_id):
+        raise ValueError("GitHub Actions run ID must contain 1 to 20 digits.")
+    if not re.fullmatch(r"[0-9a-fA-F]{40,64}", expected_commit_sha):
+        raise ValueError("Expected commit must be a full 40- to 64-character Git SHA.")
+
+    encoded_repo = urllib.parse.quote(repository, safe="/")
+    payload = _get_json(
+        "https://api.github.com",
+        f"/repos/{encoded_repo}/actions/runs/{run_id}",
+        {},
+        token,
+    )
+    if not isinstance(payload, dict):
+        raise ValueError("GitHub Actions run response had an unexpected format.")
+
+    actual_repository = payload.get("repository")
+    actual_repository = (
+        actual_repository.get("full_name") if isinstance(actual_repository, dict) else None
+    )
+    actual_commit = payload.get("head_sha")
+    status = payload.get("status")
+    conclusion = payload.get("conclusion")
+    html_url = payload.get("html_url")
+
+    if actual_repository != repository:
+        raise ValueError("GitHub Actions run belongs to a different repository.")
+    if not isinstance(actual_commit, str) or actual_commit.lower() != expected_commit_sha.lower():
+        raise ValueError("GitHub Actions run commit does not match the recovery commit.")
+    if status != "completed" or conclusion != "success":
+        raise ValueError(
+            "GitHub Actions run is not completed successfully; "
+            f"observed status={status!r}, conclusion={conclusion!r}."
+        )
+    if (
+        not isinstance(html_url, str)
+        or not html_url.startswith(f"https://github.com/{repository}/actions/runs/{run_id}")
+    ):
+        raise ValueError("GitHub Actions run URL did not match the requested run.")
+
+    return {
+        "provider": "github-actions",
+        "repository": repository,
+        "run_id": run_id,
+        "url": html_url,
+        "commit_sha": actual_commit.lower(),
+        "status": status,
+        "conclusion": conclusion,
+        "verified_by": "github_api",
+        "verified": True,
+    }
