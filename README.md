@@ -19,16 +19,48 @@ python -m pip install -e .
 devworkflow analyze path/to/ci.log
 ```
 
-Analyze a deployment log:
+Analyze a deployment log file:
 
 ```bash
 devworkflow analyze-deploy path/to/deploy.log
 devworkflow analyze-deploy path/to/deploy.log --format json --output deploy-report.json
 ```
 
-The deployment analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
+## Read-only provider integrations
 
-It does not connect to Vercel or Render accounts yet; supply a log file you are authorized to analyze. Provider detection is conservative and may return `unknown`.
+The CLI can retrieve recent deployment metadata and build logs directly from Vercel or Render. It uses standard-library HTTP clients; no extra runtime dependencies are required.
+
+### Vercel
+
+Create a Vercel access token with deployment read access, then set:
+
+```bash
+export VERCEL_TOKEN="your-read-only-token"
+export VERCEL_PROJECT_ID="your-project-id"
+export VERCEL_TEAM_ID="your-team-id"
+devworkflow analyze-vercel --limit 5
+```
+
+The command selects the newest failed deployment in the requested result window and retrieves its build events. You can also pass `--project-id` and `--team-id` explicitly. The report includes deployment status and Git commit metadata when available.
+
+### Render
+
+Create a Render API key with read access to deployment information and monitoring logs/events for the target workspace. Set:
+
+```bash
+export RENDER_API_KEY="your-read-only-api-key"
+export RENDER_SERVICE_ID="srv-your-service-id"
+export RENDER_OWNER_ID="your-workspace-id"
+devworkflow analyze-render --limit 5
+```
+
+The command prefers the newest failed deployment in the requested window, retrieves its build logs when a build ID is available, and adds recent service event context. The owner ID is the Render workspace ID. You can also pass `--service-id` and `--owner-id` explicitly.
+
+Both commands support `--format json` and `--output report.json`. Credentials are read only from environment variables, never from command-line arguments, and are not included in reports. Keep tokens out of shell history where possible; use your operating system's secret manager or CI secret store for persistent use.
+
+See [deployment diagnostics and provider setup](docs/DEPLOYMENT_DIAGNOSTICS.md).
+
+The local-file analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
 
 ## GitHub Actions integration
 
@@ -46,18 +78,19 @@ The action retrieves failed job and step metadata, analyzes the associated logs,
 
 - Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
 - Detects selected Vercel and Render deployment failure signatures, including Next.js TypeScript property, identifier, arithmetic, and condition diagnostics.
+- Fetches recent Vercel and Render deployment data through optional read-only API credentials.
 - Includes matching log evidence, source log filename, and line number in findings.
 - Identifies failed GitHub Actions jobs and steps alongside log findings.
 - Produces Markdown and JSON reports plus structured workflow metadata.
 - Redacts several common token and secret formats before including evidence in reports.
-- Runs locally without an API key or external AI service.
+- Runs locally without an AI API key or external AI service.
 - Includes synthetic regression corpora for CI and deployment diagnostics.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
 
 ## Product direction
 
-The goal is a developer workflow agent that correlates repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes. Provider account integrations will be added only with scoped permissions and explicit user authorization.
+The goal is a developer workflow agent that correlates repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes. Provider access is read-only; any future remediation capability will require separate, explicit authorization.
 
 ## Roadmap
 
@@ -71,8 +104,9 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [x] Failed job and step context in CI reports
 - [x] Initial Vercel and Render deployment log diagnostics
 - [x] Next.js TypeScript deployment diagnostics
+- [x] Read-only Vercel and Render API clients
 - [ ] Expand regression coverage with sanitized, consented real-world examples
-- [ ] Read-only Vercel and Render account integrations
+- [ ] Correlate deployment commits with GitHub diffs and CI runs
 - [ ] Deeper framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [ ] Opt-in patch proposals and pull requests
@@ -87,7 +121,7 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 
 ## Security
 
-Do not upload private logs to third-party services unless you have permission. Redaction cannot guarantee that logs contain no secrets. Never paste production credentials into issue reports. Please report security issues privately rather than opening a public issue with exploit details.
+Use least-privilege read-only tokens. Credentials are read from environment variables and are never written to report content. The HTTP client refuses redirects to prevent forwarding bearer credentials to another host. Response bodies are size-limited. Redaction cannot guarantee that logs contain no secrets, so review reports before sharing them. Never commit production credentials or paste them into issues.
 
 ## License
 
