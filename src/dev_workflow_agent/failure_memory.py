@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from contextlib import closing
 import json
 import os
 import re
@@ -70,7 +71,7 @@ class FailureMemory:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 """
                 CREATE TABLE IF NOT EXISTS failure_events (
@@ -135,7 +136,7 @@ class FailureMemory:
         safe_summary = redact_secrets(remediation_summary).replace("\r", " ").replace("\n", " ")[:_MAX_SUMMARY]
         fingerprint = _failure_fingerprint(rule, kind, context_fingerprint)
         recorded_at = datetime.now(UTC).isoformat()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection, connection:
             cursor = connection.execute(
                 """
                 INSERT INTO failure_events (
@@ -175,7 +176,7 @@ class FailureMemory:
         if not isinstance(limit, int) or not 1 <= limit <= 50:
             raise ValueError("limit must be between 1 and 50.")
         fingerprint = _failure_fingerprint(rule, kind, context_fingerprint)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             rows = connection.execute(
                 """
                 SELECT id, provider, repository, outcome, remediation_summary,
