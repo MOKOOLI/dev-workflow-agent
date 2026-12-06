@@ -7,9 +7,20 @@ Dev Workflow Agent can analyze the logs of a completed GitHub Actions run and up
 1. Ensure the repository's workflow has a stable name, for example `CI`.
 2. Copy [the example workflow](../.github/workflows/analyze-failed-workflow.example.yml) into your repository as `.github/workflows/analyze-failed-workflow.yml`.
 3. Change `workflows: ["CI"]` if your workflow has a different display name.
-4. Commit the new workflow to the default branch.
+4. Commit it to the default branch.
 
-The analyzer runs only after the selected workflow completes with a failure. It downloads the completed run's logs using the GitHub API and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
+The analyzer automatically runs after the selected workflow completes with a failure. It downloads the completed run's logs using the GitHub API and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
+
+## Run it manually
+
+The example also supports a manual diagnostic run:
+
+1. Open the repository's **Actions** tab.
+2. Select **Analyze failed CI** and choose **Run workflow**.
+3. Enter the numeric run ID of a completed workflow.
+4. Start the workflow and open its `devworkflow-ci-report` artifact when it finishes.
+
+This is useful for analyzing an older failed run or validating the integration before waiting for a new CI failure.
 
 ## Required permissions
 
@@ -33,4 +44,4 @@ No pull-request write, issue write, or contents write permission is needed. The 
 
 ## Limitations
 
-This integration detects known log patterns and reports evidence. It does not claim to identify every root cause, and it does not generate or apply fixes. Unknown errors remain unknown. The next milestone will improve diagnostics with sanitized regression fixtures and framework-specific rules.
+This integration detects known log patterns and reports evidence. It does not claim to identify every root cause, and it does not generate or apply fixes. Unknown errors remain unknown.
