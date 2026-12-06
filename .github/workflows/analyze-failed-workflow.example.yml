@@ -1,0 +1,24 @@
+# Copy this file into .github/workflows/analyze-failed-workflow.yml
+# It runs after the named CI workflow completes and only analyzes failures.
+name: Analyze failed CI
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  analyze:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Analyze failed workflow
+        uses: MOKOOLI/dev-workflow-agent@main
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
