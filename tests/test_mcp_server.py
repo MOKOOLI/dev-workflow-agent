@@ -121,7 +121,7 @@ def test_mcp_failure_memory_records_and_finds_cross_provider_outcomes(tmp_path, 
                 "record_failure_outcome",
                 {
                     "rule_id": "typescript-property-not-found",
-                    "category": "code",
+                    "category": "deployment",
                     "provider": "github-actions",
                     "outcome": "verified_fixed",
                     "repository": "acme/web",
