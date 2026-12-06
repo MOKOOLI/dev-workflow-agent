@@ -11,7 +11,11 @@ from pathlib import Path
 from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
-from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
+from dev_workflow_agent.github_context import (
+    GitHubCommitContext,
+    fetch_github_commit_context,
+    verify_github_actions_run,
+)
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
@@ -89,6 +93,11 @@ def build_parser() -> argparse.ArgumentParser:
     passport_verify = passport_actions.add_parser("verify", help="Verify a recovery passport offline.")
     passport_verify.add_argument("input", type=Path)
     passport_verify.add_argument("--output", type=Path)
+    passport_ci = passport_actions.add_parser("verify-github-ci", help="Verify a GitHub Actions run through the live GitHub API.")
+    passport_ci.add_argument("--repository", required=True, help="GitHub owner/repository.")
+    passport_ci.add_argument("--run-id", required=True)
+    passport_ci.add_argument("--commit-sha", required=True, help="Expected recovery commit SHA.")
+    passport_ci.add_argument("--output", type=Path)
     return parser
 
 
@@ -239,6 +248,15 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         if args.command == "passport":
+            if args.passport_action == "verify-github-ci":
+                github_token = os.getenv("GITHUB_TOKEN")
+                if not github_token:
+                    raise ValueError("Set GITHUB_TOKEN in the environment; never pass tokens as CLI arguments.")
+                evidence = verify_github_actions_run(
+                    github_token, args.repository, args.run_id, args.commit_sha
+                )
+                _write_report(json.dumps(evidence, indent=2, ensure_ascii=False), args.output)
+                return 0
             if not args.input.is_file():
                 raise FileNotFoundError(f"JSON input file not found: {args.input}")
             payload = json.loads(args.input.read_text(encoding="utf-8"))
