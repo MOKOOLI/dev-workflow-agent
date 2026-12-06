@@ -56,7 +56,17 @@ devworkflow analyze-render --limit 5
 
 The command prefers the newest failed deployment in the requested window, correlates a build ID from deploy events when necessary, retrieves service logs scoped to the deployment time window, and adds recent event context. The owner ID is the Render workspace ID. You can also pass `--service-id` and `--owner-id` explicitly.
 
-Both commands support `--format json` and `--output report.json`. Credentials are read only from environment variables, never from command-line arguments, and are not included in reports. Keep tokens out of shell history where possible; use your operating system's secret manager or CI secret store for persistent use.
+Optionally correlate the deployment commit with GitHub Actions and changed files:
+
+```bash
+export GITHUB_TOKEN="your-read-only-github-token"
+export DEVWORKFLOW_GITHUB_REPO="owner/repository"
+devworkflow analyze-vercel --format json --output correlated-report.json
+```
+
+The GitHub token needs only Actions read and Contents read access to that repository. The report adds matching workflow run outcomes and a bounded changed-file summary. This correlation is optional; without `DEVWORKFLOW_GITHUB_REPO`, the provider commands work without a GitHub token.
+
+All commands support `--format json` and `--output report.json`. Credentials are read only from environment variables, never from command-line arguments, and are not included in reports. Keep tokens out of shell history where possible; use your operating system secret manager or CI secret store for persistent use.
 
 See [deployment diagnostics and provider setup](docs/DEPLOYMENT_DIAGNOSTICS.md).
 
@@ -79,6 +89,7 @@ The action retrieves failed job and step metadata, analyzes the associated logs,
 - Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
 - Detects selected Vercel and Render deployment failure signatures, including Next.js TypeScript property, identifier, arithmetic, and condition diagnostics.
 - Fetches recent Vercel and Render deployment data through optional read-only API credentials.
+- Correlates deployment commits with GitHub Actions workflow outcomes and changed-file summaries.
 - Includes matching log evidence, source log filename, and line number in findings.
 - Identifies failed GitHub Actions jobs and steps alongside log findings.
 - Produces Markdown and JSON reports plus structured workflow metadata.
@@ -106,7 +117,7 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [x] Next.js TypeScript deployment diagnostics
 - [x] Read-only Vercel and Render API clients
 - [ ] Expand regression coverage with sanitized, consented real-world examples
-- [ ] Correlate deployment commits with GitHub diffs and CI runs
+- [x] Correlate deployment commits with GitHub Actions runs and changed files
 - [ ] Deeper framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [ ] Opt-in patch proposals and pull requests
