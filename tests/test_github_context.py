@@ -79,3 +79,48 @@ def test_rejects_unexpected_actions_response():
     ):
         with pytest.raises(ValueError, match="Actions response"):
             fetch_github_commit_context("token", "owner/repo", "abcdef1234567")
+
+
+
+def test_verifies_live_github_actions_run_metadata():
+    with patch(
+        "dev_workflow_agent.github_context._get_json",
+        return_value={
+            "repository": {"full_name": "acme/app"},
+            "head_sha": "a" * 40,
+            "status": "completed",
+            "conclusion": "success",
+            "html_url": "https://github.com/acme/app/actions/runs/42",
+        },
+    ) as get_json:
+        from dev_workflow_agent.github_context import verify_github_actions_run
+
+        evidence = verify_github_actions_run("token", "acme/app", "42", "a" * 40)
+
+    assert evidence["verified"] is True
+    assert evidence["verified_by"] == "github_api"
+    assert evidence["commit_sha"] == "a" * 40
+    assert get_json.call_args.args[1] == "/repos/acme/app/actions/runs/42"
+
+
+@pytest.mark.parametrize(
+    "payload,expected",
+    [
+        ({"repository": {"full_name": "other/repo"}, "head_sha": "a" * 40, "status": "completed", "conclusion": "success", "html_url": "https://github.com/other/repo/actions/runs/42"}, "different repository"),
+        ({"repository": {"full_name": "acme/app"}, "head_sha": "b" * 40, "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/app/actions/runs/42"}, "does not match"),
+        ({"repository": {"full_name": "acme/app"}, "head_sha": "a" * 40, "status": "in_progress", "conclusion": None, "html_url": "https://github.com/acme/app/actions/runs/42"}, "not completed successfully"),
+    ],
+)
+def test_rejects_untrusted_github_actions_run_metadata(payload, expected):
+    from dev_workflow_agent.github_context import verify_github_actions_run
+
+    with patch("dev_workflow_agent.github_context._get_json", return_value=payload):
+        with pytest.raises(ValueError, match=expected):
+            verify_github_actions_run("token", "acme/app", "42", "a" * 40)
+
+
+def test_rejects_invalid_github_run_id_before_network_call():
+    from dev_workflow_agent.github_context import verify_github_actions_run
+
+    with pytest.raises(ValueError, match="run ID"):
+        verify_github_actions_run("token", "acme/app", "42?access_token=x", "a" * 40)
