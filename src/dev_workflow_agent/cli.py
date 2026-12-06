@@ -12,6 +12,7 @@ from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
 from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
+from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
     ProviderAPIError,
     fetch_render_latest_deployment,
@@ -135,6 +136,7 @@ def _format_provider_report(
         github_context.changed_files if github_context else [],
         github_context.workflow_runs if github_context else [],
     )
+    proposals = build_patch_proposals(findings, triage)
     source = f"{bundle.provider} deployment {bundle.deployment_id} ({bundle.status})"
     if bundle.commit_sha:
         source += f" · commit {bundle.commit_sha}"
@@ -142,6 +144,7 @@ def _format_provider_report(
     if output_format == "json":
         payload = json.loads(to_json(findings))
         payload["triage"] = triage
+        payload["proposals"] = proposals
         payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
@@ -165,6 +168,7 @@ def _format_provider_report(
     if github_context:
         report += _github_markdown(github_context)
     report += triage_to_markdown(triage)
+    report += proposals_to_markdown(proposals)
     return report
 
 
@@ -211,13 +215,15 @@ def main() -> int:
             log_text = _read_log(args.log_file)
             findings = analyze_deployment_text(log_text, max_findings=args.max_findings)
             provider = detect_deployment_provider(log_text)
+            triage = build_triage(findings)
+            proposals = build_patch_proposals(findings, triage)
             report = (
-                to_json(findings)
+                json.dumps({**json.loads(to_json(findings)), "triage": triage, "proposals": proposals}, indent=2, ensure_ascii=False)
                 if args.format == "json"
                 else to_markdown(
                     findings,
                     source=f"{args.log_file} (provider: {provider})",
-                ).replace("# CI failure analysis", "# Deployment failure analysis", 1)
+                ).replace("# CI failure analysis", "# Deployment failure analysis", 1) + triage_to_markdown(triage) + proposals_to_markdown(proposals)
             )
             _write_report(report, args.output)
             return 0
