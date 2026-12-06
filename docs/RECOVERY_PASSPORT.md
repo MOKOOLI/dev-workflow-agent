@@ -11,7 +11,7 @@ patch_validation, recovery, ci, and deployment. Required fields:
 
 - failure: fingerprint (64-character SHA-256 hex), provider, run_url
 - source: repository (owner/repository), commit_sha
-- patch_validation: valid=true, based_on_commit (same as source commit), paths (1–5 safe paths)
+- patch_validation: valid=true, based_on_commit (same as source commit), patch_sha256 (SHA-256 of the validated unified diff), paths (1–5 safe paths)
 - recovery: commit_sha (the commit containing the reviewed fix)
 - ci: provider, run_id, url, conclusion, commit_sha, evidence_origin
 - deployment: provider, deployment_id, url, status, commit_sha, evidence_origin
@@ -36,7 +36,7 @@ Verify it offline:
 - complete_user_supplied means the supplied fields are internally consistent but have not been independently checked.
 - complete_unverified means both evidence origins claim provider API retrieval, but this offline verifier still does not authenticate them.
 - incomplete means the commit chain or successful outcomes do not line up.
-- The SHA-256 digest detects modification only when compared with a trusted copy. Anyone able to rewrite the file can recompute it. It is not a signature, attestation, or tamper-proof proof.
+- The patch digest identifies the proposed diff, but this release does not prove that the recovery commit contains that diff.\n- The passport SHA-256 digest detects modification only when compared with a trusted copy. Anyone able to rewrite the file can recompute it. It is not a signature, attestation, or tamper-proof proof.
 - URLs must be HTTPS and credential-free; query strings and fragments are stripped. Raw logs and source code are not included.
 - This tool never applies a patch, runs a command, commits, opens a PR, or deploys.
 
