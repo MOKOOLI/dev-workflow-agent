@@ -16,6 +16,11 @@ from dev_workflow_agent.github_context import (
     fetch_github_commit_context,
     verify_github_actions_run,
 )
+from dev_workflow_agent.passport_signing import (
+    generate_keypair,
+    sign_passport,
+    verify_passport_signature,
+)
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
@@ -103,6 +108,15 @@ def build_parser() -> argparse.ArgumentParser:
     passport_verify = passport_actions.add_parser("verify", help="Verify a recovery passport offline.")
     passport_verify.add_argument("input", type=Path)
     passport_verify.add_argument("--output", type=Path)
+    passport_verify.add_argument("--public-key", type=Path, help="Trusted Ed25519 public key for signature verification.")
+    passport_keygen = passport_actions.add_parser("keygen", help="Generate an encrypted Ed25519 signing key pair.")
+    passport_keygen.add_argument("--private-key-path", type=Path, required=True)
+    passport_keygen.add_argument("--public-key-path", type=Path, required=True)
+    passport_sign = passport_actions.add_parser("sign", help="Sign a Recovery Passport with an Ed25519 private key.")
+    passport_sign.add_argument("input", type=Path)
+    passport_sign.add_argument("--private-key-path", type=Path, required=True)
+    passport_sign.add_argument("--key-id", required=True)
+    passport_sign.add_argument("--output", type=Path, required=True)
     passport_ci = passport_actions.add_parser("verify-github-ci", help="Verify a GitHub Actions run through the live GitHub API.")
     passport_ci.add_argument("--repository", required=True, help="GitHub owner/repository.")
     passport_ci.add_argument("--run-id", required=True)
@@ -265,6 +279,23 @@ def main() -> int:
     args = build_parser().parse_args()
     try:
         if args.command == "passport":
+            if args.passport_action == "keygen":
+                passphrase = os.getenv("DEVWORKFLOW_SIGNING_PASSPHRASE")
+                if not passphrase:
+                    raise ValueError("Set DEVWORKFLOW_SIGNING_PASSPHRASE (at least 12 characters) before key generation.")
+                result = generate_keypair(args.private_key_path, args.public_key_path, passphrase)
+                _write_report(json.dumps(result, indent=2, ensure_ascii=False), None)
+                return 0
+            if args.passport_action == "sign":
+                passphrase = os.getenv("DEVWORKFLOW_SIGNING_PASSPHRASE")
+                if not passphrase:
+                    raise ValueError("Set DEVWORKFLOW_SIGNING_PASSPHRASE before signing.")
+                if not args.input.is_file():
+                    raise FileNotFoundError(f"Passport file not found: {args.input}")
+                passport = json.loads(args.input.read_text(encoding="utf-8"))
+                signed = sign_passport(passport, args.private_key_path, passphrase, args.key_id)
+                _write_report(json.dumps(signed, indent=2, ensure_ascii=False), args.output)
+                return 0
             if args.passport_action == "create-live":
                 if not args.input.is_file():
                     raise FileNotFoundError(f"JSON input file not found: {args.input}")
@@ -355,8 +386,19 @@ def main() -> int:
                 _write_report(json.dumps(result, indent=2, ensure_ascii=False), args.output)
                 return 0
             result = verify_passport(payload)
+            if args.public_key:
+                signature_result = verify_passport_signature(payload, args.public_key)
+                result["signature"] = signature_result
+                signature_valid = signature_result.get("signature_valid", False)
+            else:
+                result["signature"] = {
+                    "signature_present": result.get("signature_present", False),
+                    "signature_valid": None,
+                    "note": "Provide --public-key to verify signer identity and signature.",
+                }
+                signature_valid = True
             _write_report(json.dumps(result, indent=2, ensure_ascii=False), args.output)
-            return 0 if result.get("valid") else 1
+            return 0 if result.get("valid") and signature_valid else 1
         if (
             args.command in {"analyze-vercel", "analyze-render"}
             and (args.include_source_context or args.patch_file)

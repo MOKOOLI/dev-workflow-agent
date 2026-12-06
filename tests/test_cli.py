@@ -330,3 +330,53 @@ def test_create_live_passport_fetches_both_providers_and_writes_attested_claim(m
     assert verify_deploy.call_args.args[1:] == ("srv_123", "dep_123", recovery)
     assert "github-secret" not in output_path.read_text(encoding="utf-8")
     assert "render-secret" not in output_path.read_text(encoding="utf-8")
+
+
+
+def test_passport_cli_keygen_sign_and_verify(monkeypatch, tmp_path, capsys):
+    private_path = tmp_path / "recovery-private.pem"
+    public_path = tmp_path / "recovery-public.pem"
+    input_path = tmp_path / "passport.json"
+    signed_path = tmp_path / "passport.signed.json"
+    source = "a" * 40
+    recovery = "b" * 40
+    from dev_workflow_agent.recovery_passport import create_passport
+
+    passport = create_passport({
+        "failure": {"fingerprint": "c" * 64, "provider": "vercel", "run_url": "https://vercel.com/team/project/deploy/1"},
+        "source": {"repository": "acme/app", "commit_sha": source},
+        "patch_validation": {"valid": True, "based_on_commit": source, "patch_sha256": "d" * 64, "paths": ["src/app.py"]},
+        "recovery": {"commit_sha": recovery},
+        "ci": {"provider": "github-actions", "run_id": "123", "url": "https://github.com/acme/app/actions/runs/123", "conclusion": "success", "commit_sha": recovery, "evidence_origin": "user_supplied"},
+        "deployment": {"provider": "render", "deployment_id": "dep_1", "url": "https://dashboard.render.com/deploy/dep_1", "status": "live", "commit_sha": recovery, "evidence_origin": "user_supplied"},
+    })
+    input_path.write_text(json.dumps(passport), encoding="utf-8")
+    monkeypatch.setenv("DEVWORKFLOW_SIGNING_PASSPHRASE", "a-long-test-passphrase")
+
+    monkeypatch.setattr(sys, "argv", [
+        "devworkflow", "passport", "keygen",
+        "--private-key-path", str(private_path),
+        "--public-key-path", str(public_path),
+    ])
+    assert main() == 0
+    keygen_output = json.loads(capsys.readouterr().out)
+    assert keygen_output["algorithm"] == "Ed25519"
+    assert private_path.exists() and public_path.exists()
+
+    monkeypatch.setattr(sys, "argv", [
+        "devworkflow", "passport", "sign", str(input_path),
+        "--private-key-path", str(private_path),
+        "--key-id", "test-release-key",
+        "--output", str(signed_path),
+    ])
+    assert main() == 0
+    assert json.loads(signed_path.read_text(encoding="utf-8"))["signature"]["key_id"] == "test-release-key"
+
+    monkeypatch.setattr(sys, "argv", [
+        "devworkflow", "passport", "verify", str(signed_path),
+        "--public-key", str(public_path),
+    ])
+    assert main() == 0
+    verify_output = json.loads(capsys.readouterr().out)
+    assert verify_output["valid"] is True
+    assert verify_output["signature"]["signature_valid"] is True

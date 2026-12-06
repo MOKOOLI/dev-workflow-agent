@@ -75,13 +75,16 @@ def generate_keypair(
     except Exception:
         private_path.unlink(missing_ok=True)
         raise
+    public_created = False
     try:
         public_fd = os.open(public_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        public_created = True
         with os.fdopen(public_fd, "wb") as stream:
             stream.write(public_bytes)
     except Exception:
         private_path.unlink(missing_ok=True)
-        public_path.unlink(missing_ok=True)
+        if public_created:
+            public_path.unlink(missing_ok=True)
         raise
     try:
         private_path.chmod(0o600)
