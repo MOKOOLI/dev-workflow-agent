@@ -1,6 +1,6 @@
 # GitHub Actions integration
 
-Dev Workflow Agent can analyze the logs of a completed GitHub Actions run and upload a Markdown/JSON report as a workflow artifact.
+Dev Workflow Agent analyzes completed GitHub Actions runs and uploads a Markdown/JSON report as a workflow artifact.
 
 ## Quick setup
 
@@ -9,7 +9,7 @@ Dev Workflow Agent can analyze the logs of a completed GitHub Actions run and up
 3. Change `workflows: ["CI"]` if your workflow has a different display name.
 4. Commit it to the default branch.
 
-The analyzer automatically runs after the selected workflow completes with a failure. It downloads the completed run's logs using the GitHub API and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
+The analyzer automatically runs after the selected workflow completes with a failure. It retrieves the failed job and step metadata, downloads the completed run's logs, and uploads `report.md`, `report.json`, and `metadata.json` as the `devworkflow-ci-report` artifact.
 
 ## Run it manually
 
@@ -22,11 +22,17 @@ The example also supports a manual diagnostic run:
 
 This is useful for analyzing an older failed run or validating the integration before waiting for a new CI failure.
 
+## What's in the artifact?
+
+- `report.md`: failed job and step summary followed by evidence-backed log findings.
+- `report.json`: machine-readable findings, including rule IDs, severity, confidence, line numbers, and evidence.
+- `metadata.json`: repository/run identifiers, analyzed log filenames, and structured failed-job/step details.
+
 ## Required permissions
 
 The analysis workflow requests only:
 
-- `actions: read` to retrieve logs from the completed workflow run.
+- `actions: read` to retrieve workflow logs and job metadata.
 - `contents: read` as a conservative default; the current integration does not read or modify repository contents.
 
 No pull-request write, issue write, or contents write permission is needed. The action does not post comments, create branches, or change source files.
@@ -37,6 +43,7 @@ No pull-request write, issue write, or contents write permission is needed. The 
 - Do not check out or execute code from the triggering pull request in this privileged workflow.
 - The action downloads logs as data; it does not run commands found in logs.
 - The GitHub bearer token is used only for the API request. Redirects are handled explicitly and the token is never forwarded to the signed log-storage URL.
+- Job and step labels are treated as untrusted text and bounded before being placed in the Markdown report.
 - The analyzer applies best-effort redaction to common credential formats before writing report evidence.
 - Reports may still contain sensitive information. Limit artifact access and review reports before sharing.
 - The log download and archive parser enforce compressed and expanded size limits.
