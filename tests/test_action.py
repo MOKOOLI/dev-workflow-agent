@@ -5,7 +5,13 @@ from urllib.error import HTTPError
 
 import pytest
 
-from action.run_workflow import WorkflowLogError, analyze_log_archive, download_run_logs
+from action.run_workflow import (
+    WorkflowLogError,
+    add_job_context,
+    analyze_log_archive,
+    download_run_logs,
+    summarize_failed_jobs,
+)
 
 
 def make_archive(files: dict[str, str]) -> bytes:
@@ -47,6 +53,67 @@ def test_rejects_invalid_archive():
 def test_rejects_zero_findings_limit():
     with pytest.raises(ValueError, match="max-findings"):
         analyze_log_archive(make_archive({"job.txt": "npm ERR!"}), max_findings=0)
+
+
+def test_summarizes_only_failed_jobs_and_failed_steps():
+    payload = {
+        "jobs": [
+            {
+                "name": "Unit tests",
+                "conclusion": "failure",
+                "html_url": "https://github.com/example/repo/actions/runs/1/jobs/2",
+                "steps": [
+                    {"name": "Install dependencies", "number": 2, "conclusion": "success"},
+                    {"name": "Run pytest", "number": 3, "conclusion": "failure"},
+                ],
+            },
+            {"name": "Lint", "conclusion": "success", "steps": []},
+        ]
+    }
+    summaries = summarize_failed_jobs(payload)
+    assert len(summaries) == 1
+    assert summaries[0]["name"] == "Unit tests"
+    assert summaries[0]["failed_steps"] == [
+        {"name": "Run pytest", "number": 3, "conclusion": "failure"}
+    ]
+
+
+def test_job_context_is_added_to_markdown_report():
+    summary = [
+        {
+            "name": "Unit tests",
+            "conclusion": "failure",
+            "failed_steps": [{"name": "Run pytest", "number": 3, "conclusion": "failure"}],
+        }
+    ]
+    report = add_job_context("# CI failure analysis", summary)
+    assert "## GitHub job context" in report
+    assert "Unit tests" in report
+    assert "Run pytest" in report
+    assert "# CI failure analysis" in report
+
+
+def test_untrusted_job_labels_are_bounded_and_single_line():
+    summary = summarize_failed_jobs(
+        {
+            "jobs": [
+                {
+                    "name": "job\nwith\nnewlines",
+                    "conclusion": "failure",
+                    "steps": [{"name": "step\nname", "conclusion": "failure"}],
+                }
+            ]
+        }
+    )
+    report = add_job_context("report", summary)
+    assert "job with newlines" in report
+    assert "step name" in report
+    assert "\nwith\n" not in report
+
+
+def test_rejects_invalid_job_metadata():
+    with pytest.raises(WorkflowLogError, match="unexpected format"):
+        summarize_failed_jobs({"jobs": "not-a-list"})
 
 
 def test_does_not_forward_github_token_to_redirected_storage():
