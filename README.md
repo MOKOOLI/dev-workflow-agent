@@ -36,16 +36,16 @@ Automatically analyze a failed workflow run and receive a report artifact:
 
 See the [complete setup and security guide](docs/GITHUB_ACTIONS.md).
 
-The action downloads logs from the completed run and uploads `report.md`, `report.json`, and `metadata.json` as a GitHub Actions artifact. It requests `actions: read` and does not need permission to write code, comments, or pull requests.
+The action retrieves failed job and step metadata, analyzes the associated logs, and uploads `report.md`, `report.json`, and `metadata.json` as a GitHub Actions artifact. It requests `actions: read` and does not need permission to write code, comments, or pull requests.
 
 ## Current capabilities
 
 - Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
 - Includes matching log evidence, source log filename, and line number in findings.
-- Produces Markdown and JSON reports.
+- Identifies failed GitHub Actions jobs and steps alongside log findings.
+- Produces Markdown and JSON reports plus structured workflow metadata.
 - Redacts several common token and secret formats before including evidence in reports.
 - Runs locally without an API key or external AI service.
-- GitHub Action downloads completed workflow logs and uploads a diagnostic artifact.
 - Includes a synthetic regression corpus to guard against known false positives and missed patterns.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
@@ -63,6 +63,7 @@ CI failure investigation is the first workflow, not the final product. The plann
 - [x] Python package and CLI
 - [x] GitHub Actions integration
 - [x] Synthetic CI failure regression corpus
+- [x] Failed job and step context in CI reports
 - [ ] Expand regression coverage with sanitized, consented real-world examples
 - [ ] Deeper Node.js and framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls

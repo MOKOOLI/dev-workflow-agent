@@ -18,6 +18,7 @@ from dev_workflow_agent.analyzer import Finding, analyze_text
 from dev_workflow_agent.report import to_json, to_markdown
 
 MAX_DOWNLOAD_BYTES = 30 * 1024 * 1024
+MAX_JOBS_RESPONSE_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_LOG_BYTES = 40 * 1024 * 1024
 MAX_SINGLE_LOG_BYTES = 10 * 1024 * 1024
 MAX_ARCHIVE_ENTRIES = 500
@@ -37,8 +38,7 @@ class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
-    """Download a workflow log ZIP without forwarding the API token to redirect hosts."""
+def _validate_request_args(repository: str, run_id: str, token: str) -> None:
     if not _REPOSITORY_PATTERN.fullmatch(repository):
         raise ValueError("repository must use owner/name format")
     if not run_id.isdigit():
@@ -46,13 +46,21 @@ def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
     if not token:
         raise ValueError("github-token is required")
 
-    url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/logs"
-    headers = {
+
+def _github_headers(token: str) -> dict[str, str]:
+    return {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
         "X-GitHub-Api-Version": "2022-11-28",
         "User-Agent": "dev-workflow-agent",
     }
+
+
+def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
+    """Download a workflow log ZIP without forwarding the API token to redirect hosts."""
+    _validate_request_args(repository, run_id, token)
+    url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/logs"
+    headers = _github_headers(token)
     opener = urllib.request.build_opener(_NoRedirectHandler())
 
     for redirect_count in range(MAX_REDIRECTS + 1):
@@ -88,6 +96,101 @@ def download_run_logs(repository: str, run_id: str, token: str) -> bytes:
             raise WorkflowLogError(f"Could not reach GitHub to download workflow logs: {reason}") from None
 
     raise WorkflowLogError("GitHub log download exceeded the redirect limit.")
+
+
+def download_run_jobs(repository: str, run_id: str, token: str) -> dict[str, object]:
+    """Fetch bounded job and step metadata for a completed workflow run."""
+    _validate_request_args(repository, run_id, token)
+    url = f"https://api.github.com/repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
+    request = urllib.request.Request(url, headers=_github_headers(token))
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    try:
+        with opener.open(request, timeout=30) as response:
+            payload = response.read(MAX_JOBS_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise WorkflowLogError(
+                "GitHub denied access to workflow job details. Check actions:read permission."
+            ) from None
+        if exc.code == 404:
+            raise WorkflowLogError("Workflow run job details were not found.") from None
+        if exc.code in _REDIRECT_CODES:
+            raise WorkflowLogError("Unexpected redirect while requesting workflow job details.") from None
+        raise WorkflowLogError(f"GitHub job metadata request failed with HTTP {exc.code}.") from None
+    except (urllib.error.URLError, TimeoutError) as exc:
+        reason = exc.reason if isinstance(exc, urllib.error.URLError) else "timeout"
+        raise WorkflowLogError(f"Could not retrieve workflow job details: {reason}") from None
+
+    if len(payload) > MAX_JOBS_RESPONSE_BYTES:
+        raise WorkflowLogError("Workflow job metadata exceeds the 2 MiB safety limit.")
+    try:
+        data = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise WorkflowLogError("GitHub returned invalid workflow job metadata.") from None
+    if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+        raise WorkflowLogError("GitHub workflow job metadata has an unexpected format.")
+    return data
+
+
+def summarize_failed_jobs(payload: dict[str, object]) -> list[dict[str, object]]:
+    """Extract failed job names and failed step names from GitHub's jobs response."""
+    jobs = payload.get("jobs")
+    if not isinstance(jobs, list):
+        raise WorkflowLogError("GitHub workflow job metadata has an unexpected format.")
+
+    summaries: list[dict[str, object]] = []
+    for job in jobs:
+        if not isinstance(job, dict) or job.get("conclusion") not in {"failure", "timed_out"}:
+            continue
+        raw_steps = job.get("steps")
+        failed_steps = []
+        if isinstance(raw_steps, list):
+            for step in raw_steps:
+                if isinstance(step, dict) and step.get("conclusion") in {"failure", "timed_out"}:
+                    failed_steps.append(
+                        {
+                            "name": _bounded_text(step.get("name")),
+                            "number": step.get("number"),
+                            "conclusion": step.get("conclusion"),
+                        }
+                    )
+        summaries.append(
+            {
+                "name": _bounded_text(job.get("name")),
+                "conclusion": job.get("conclusion"),
+                "url": _bounded_text(job.get("html_url")),
+                "failed_steps": failed_steps,
+            }
+        )
+    return summaries
+
+
+def _bounded_text(value: object, limit: int = 200) -> str:
+    """Convert untrusted GitHub labels to bounded, single-line text."""
+    if value is None:
+        return "unknown"
+    return str(value).replace("\r", " ").replace("\n", " ")[:limit]
+
+
+def add_job_context(report: str, failed_jobs: list[dict[str, object]]) -> str:
+    """Prepend a readable failed-job summary to the diagnostic report."""
+    lines = ["## GitHub job context", ""]
+    if not failed_jobs:
+        lines.extend(["GitHub did not report a failed job in the returned job metadata.", ""])
+    for job in failed_jobs:
+        name = _bounded_text(job.get("name")).replace("`", "'")
+        conclusion = _bounded_text(job.get("conclusion"))
+        lines.append(f"- Job: `{name}` — `{conclusion}`")
+        steps = job.get("failed_steps")
+        if isinstance(steps, list) and steps:
+            for step in steps:
+                if isinstance(step, dict):
+                    step_name = _bounded_text(step.get("name")).replace("`", "'")
+                    lines.append(f"  - Failed step: `{step_name}`")
+        else:
+            lines.append("  - No failed step detail was returned.")
+    lines.extend(["", "---", ""])
+    return "\n".join(lines) + report
 
 
 def analyze_log_archive(
@@ -143,6 +246,8 @@ def main() -> int:
         max_findings = int(os.environ.get("DEVWORKFLOW_MAX_FINDINGS", "50"))
         if max_findings < 1:
             raise ValueError("max-findings must be at least 1")
+        job_payload = download_run_jobs(repository, run_id, token)
+        failed_jobs = summarize_failed_jobs(job_payload)
         archive = download_run_logs(repository, run_id, token)
         findings, analyzed_files = analyze_log_archive(archive, max_findings=max_findings)
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -150,6 +255,7 @@ def main() -> int:
             findings,
             source=f"{repository} workflow run #{run_id}; analyzed {len(analyzed_files)} log files",
         )
+        report = add_job_context(report, failed_jobs)
         (output_dir / "report.md").write_text(report, encoding="utf-8")
         (output_dir / "report.json").write_text(to_json(findings), encoding="utf-8")
         (output_dir / "metadata.json").write_text(
@@ -159,6 +265,8 @@ def main() -> int:
                     "run_id": run_id,
                     "analyzed_log_files": analyzed_files,
                     "finding_count": len(findings),
+                    "failed_job_count": len(failed_jobs),
+                    "failed_jobs": failed_jobs,
                     "mode": "read-only",
                 },
                 indent=2,
@@ -166,8 +274,8 @@ def main() -> int:
             encoding="utf-8",
         )
         print(
-            f"Dev Workflow Agent analyzed {len(analyzed_files)} log files "
-            f"and found {len(findings)} matching signals."
+            f"Dev Workflow Agent analyzed {len(analyzed_files)} log files, "
+            f"found {len(findings)} matching signals, and identified {len(failed_jobs)} failed jobs."
         )
         print("Reports are being uploaded as a workflow artifact.")
         return 0
