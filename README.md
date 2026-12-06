@@ -79,7 +79,13 @@ Create a portable JSON record linking the original failure, validated source com
 ```bash
 devworkflow passport create evidence-input.json --output recovery-passport.json
 devworkflow passport verify recovery-passport.json
+
+# Verify one real GitHub Actions run against the exact recovery commit
+export GITHUB_TOKEN="..."  # read-only Actions access; never put the token in JSON
+ devworkflow passport verify-github-ci --repository owner/repository --run-id 123456789 --commit-sha FULL_COMMIT_SHA
 ```
+
+Live GitHub evidence checks repository identity, exact commit SHA, completed status, and successful conclusion. See [live evidence verification and trust boundaries](docs/LIVE_EVIDENCE_VERIFICATION.md).
 
 ## GitHub Actions integration
 
