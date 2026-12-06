@@ -37,6 +37,7 @@ runs:
         DEVWORKFLOW_MAX_FINDINGS: ${{ inputs.max-findings }}
         DEVWORKFLOW_OUTPUT_DIR: ${{ runner.temp }}/devworkflow-ci-report
         DEVWORKFLOW_ACTION_PATH: ${{ github.action_path }}
+        PYTHONPATH: ${{ github.action_path }}/src
       run: python "$DEVWORKFLOW_ACTION_PATH/action/run_workflow.py"
     - name: Upload diagnostic report
       uses: actions/upload-artifact@v4
