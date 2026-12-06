@@ -194,11 +194,11 @@ def test_vercel_cli_validates_patch_against_exact_deployment_commit(
     output = tmp_path / "patch-validation.json"
     patch_file = tmp_path / "proposal.diff"
     patch_file.write_text(
-        "--- a/src/app.ts\\n"
-        "+++ b/src/app.ts\\n"
-        "@@ -1 +1 @@\\n"
-        "-const data = 1;\\n"
-        "+const data = 2;\\n",
+        "--- a/src/app.ts\n"
+        "+++ b/src/app.ts\n"
+        "@@ -1 +1 @@\n"
+        "-const data = 1;\n"
+        "+const data = 2;\n",
         encoding="utf-8",
     )
     monkeypatch.setenv("VERCEL_TOKEN", "vercel-secret")
@@ -243,7 +243,7 @@ def test_vercel_cli_validates_patch_against_exact_deployment_commit(
         patch("dev_workflow_agent.cli.fetch_github_commit_context", return_value=context),
         patch(
             "dev_workflow_agent.cli.fetch_github_source_files",
-            return_value={"src/app.ts": "const data = 1;\\n"},
+            return_value={"src/app.ts": "const data = 1;\n"},
         ) as fetch_sources,
     ):
         assert main() == 0
