@@ -185,3 +185,77 @@ def test_source_context_flag_requires_github_repository(monkeypatch, capsys):
     )
     assert main() == 2
     assert "--github-repo" in capsys.readouterr().err
+
+
+
+def test_vercel_cli_validates_patch_against_exact_deployment_commit(
+    monkeypatch, tmp_path
+):
+    output = tmp_path / "patch-validation.json"
+    patch_file = tmp_path / "proposal.diff"
+    patch_file.write_text(
+        "--- a/src/app.ts\\n"
+        "+++ b/src/app.ts\\n"
+        "@@ -1 +1 @@\\n"
+        "-const data = 1;\\n"
+        "+const data = 2;\\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("VERCEL_TOKEN", "vercel-secret")
+    monkeypatch.setenv("VERCEL_PROJECT_ID", "prj_123")
+    monkeypatch.setenv("VERCEL_TEAM_ID", "team_123")
+    monkeypatch.setenv("GITHUB_TOKEN", "github-secret")
+    monkeypatch.setenv("DEVWORKFLOW_GITHUB_REPO", "owner/repo")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        [
+            "devworkflow",
+            "analyze-vercel",
+            "--format",
+            "json",
+            "--output",
+            str(output),
+            "--patch-file",
+            str(patch_file),
+        ],
+    )
+    bundle = DeploymentLogBundle(
+        provider="vercel",
+        deployment_id="dpl_123",
+        status="ERROR",
+        source="preview.example.vercel.app",
+        commit_sha="a" * 40,
+        commit_message="type error",
+        log_text="src/app.ts:1: Property 'data' does not exist on type 'AlertItem[]'.",
+    )
+    from dev_workflow_agent.github_context import GitHubCommitContext
+
+    context = GitHubCommitContext(
+        repository="owner/repo",
+        commit_sha="a" * 40,
+        workflow_runs=[],
+        changed_files=[{"filename": "src/app.ts", "status": "modified"}],
+        total_changed_files=1,
+    )
+    with (
+        patch("dev_workflow_agent.cli.fetch_vercel_failed_deployment", return_value=bundle),
+        patch("dev_workflow_agent.cli.fetch_github_commit_context", return_value=context),
+        patch(
+            "dev_workflow_agent.cli.fetch_github_source_files",
+            return_value={"src/app.ts": "const data = 1;\\n"},
+        ) as fetch_sources,
+    ):
+        assert main() == 0
+
+    report_text = output.read_text(encoding="utf-8")
+    payload = json.loads(report_text)
+    assert payload["patch_validation"]["valid"] is True
+    assert payload["patch_validation"]["paths"] == ["src/app.ts"]
+    assert payload["patch_validation"]["source_commit"] == "a" * 40
+    assert payload["patch_validation"]["applied"] is False
+    assert payload["patch_validation"]["written_to_disk"] is False
+    assert payload["patch_validation"]["requires_human_approval"] is True
+    assert "const data = 1;" not in report_text
+    assert "github-secret" not in report_text
+    assert fetch_sources.call_args.args[3] == ["src/app.ts"]
