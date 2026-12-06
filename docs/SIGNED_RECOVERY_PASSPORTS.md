@@ -35,4 +35,4 @@ The verifier checks the passport schema/checksum and the Ed25519 signature again
 - Rotate keys deliberately and retain old trusted public keys for historical passport verification.
 - A valid Ed25519 signature proves who signed the bundle only if the public key is already trusted. It does not authenticate GitHub/Vercel/Render API responses by itself and does not prove the validated patch is present in the recovery commit.
 - Offline provider evidence remains an attested claim, not an independently re-fetched provider event.
-- Install signing support with `pip install dev-workflow-agent[signing]`.
+- When working from a source checkout, install signing support from the repository root with `pip install -e '.[signing]'`. A published package install command will be documented after a PyPI release.
