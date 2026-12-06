@@ -167,3 +167,81 @@ def test_http_errors_never_include_credentials():
             _get_json("https://api.vercel.com", "/v7/deployments", {}, "do-not-print-me")
 
     assert "do-not-print-me" not in str(error.value)
+
+
+
+def test_verifies_vercel_deployment_commit_and_ready_state():
+    from dev_workflow_agent.providers import verify_vercel_deployment
+
+    with patch(
+        "dev_workflow_agent.providers._get_json",
+        return_value={
+            "id": "dpl_123",
+            "readyState": "READY",
+            "meta": {"githubCommitSha": "a" * 40},
+        },
+    ) as get_json:
+        evidence = verify_vercel_deployment("token", "dpl_123", "team_123", "a" * 40)
+
+    assert evidence["verified"] is True
+    assert evidence["verified_by"] == "vercel_api"
+    assert evidence["commit_sha"] == "a" * 40
+    assert get_json.call_args.args[1] == "/v13/deployments/dpl_123"
+
+
+@pytest.mark.parametrize(
+    "payload,expected",
+    [
+        ({"id": "dpl_123", "readyState": "READY", "meta": {"githubCommitSha": "b" * 40}}, "commit does not match"),
+        ({"id": "dpl_123", "readyState": "BUILDING", "meta": {"githubCommitSha": "a" * 40}}, "not READY"),
+    ],
+)
+def test_rejects_unverified_vercel_deployment(payload, expected):
+    from dev_workflow_agent.providers import verify_vercel_deployment
+
+    with patch("dev_workflow_agent.providers._get_json", return_value=payload):
+        with pytest.raises(ProviderAPIError, match=expected):
+            verify_vercel_deployment("token", "dpl_123", "team_123", "a" * 40)
+
+
+def test_verifies_render_deployment_commit_and_live_state():
+    from dev_workflow_agent.providers import verify_render_deployment
+
+    with patch(
+        "dev_workflow_agent.providers._get_json",
+        return_value={
+            "deploy": {
+                "id": "dep_123",
+                "status": "live",
+                "commit": {"id": "a" * 40},
+            }
+        },
+    ) as get_json:
+        evidence = verify_render_deployment("token", "srv_123", "dep_123", "a" * 40)
+
+    assert evidence["verified"] is True
+    assert evidence["verified_by"] == "render_api"
+    assert evidence["commit_sha"] == "a" * 40
+    assert get_json.call_args.args[1] == "/v1/services/srv_123/deploys/dep_123"
+
+
+@pytest.mark.parametrize(
+    "payload,expected",
+    [
+        ({"id": "dep_123", "status": "live", "commit": {"id": "b" * 40}}, "commit does not match"),
+        ({"id": "dep_123", "status": "build_failed", "commit": {"id": "a" * 40}}, "not live"),
+    ],
+)
+def test_rejects_unverified_render_deployment(payload, expected):
+    from dev_workflow_agent.providers import verify_render_deployment
+
+    with patch("dev_workflow_agent.providers._get_json", return_value=payload):
+        with pytest.raises(ProviderAPIError, match=expected):
+            verify_render_deployment("token", "srv_123", "dep_123", "a" * 40)
+
+
+def test_rejects_short_recovery_commit_for_provider_verification():
+    from dev_workflow_agent.providers import verify_vercel_deployment
+
+    with pytest.raises(ValueError, match="full 40- to 64-character"):
+        verify_vercel_deployment("token", "dpl_123", "team_123", "abcdef123456")
