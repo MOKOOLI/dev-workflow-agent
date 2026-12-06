@@ -72,6 +72,15 @@ See [deployment diagnostics and provider setup](docs/DEPLOYMENT_DIAGNOSTICS.md).
 
 The local-file analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables. An optional local Failure Memory can recall prior outcomes for matching diagnostic signatures across GitHub Actions, Vercel, and Render.
 
+## Verified Recovery Passport
+
+Create a portable JSON record linking the original failure, validated source commit, recovery commit, successful CI run, and subsequent deployment. The offline verifier checks schema, commit consistency, and a SHA-256 integrity digest; it does not authenticate provider events or claim independent verification. See [Recovery Passport and trust model](docs/RECOVERY_PASSPORT.md).
+
+```bash
+devworkflow passport create evidence-input.json --output recovery-passport.json
+devworkflow passport verify recovery-passport.json
+```
+
 ## GitHub Actions integration
 
 Automatically analyze a failed workflow run and receive a report artifact:
@@ -129,6 +138,7 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [x] MCP lookup/record tools for fixed, regressed, unresolved, and unknown outcomes
 - [x] Optional historical-memory enrichment for MCP diagnostics
 - [ ] Human-approved patch application and pull-request workflow
+- [x] Portable Recovery Passport JSON bundle and offline integrity verifier (provider authentication/signing remain future work)
 
 ## Design principles
 
