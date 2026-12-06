@@ -70,7 +70,7 @@ All commands support `--format json` and `--output report.json`. Credentials are
 
 See [deployment diagnostics and provider setup](docs/DEPLOYMENT_DIAGNOSTICS.md).
 
-The local-file analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables.
+The local-file analyzer recognizes selected Vercel and Render signatures, including output-directory errors, function invocation failures, Edge Runtime compatibility, Next.js TypeScript type-check failures, health-check failures, missing open ports, unsuccessful process exits, dependency installation problems, database connection failures, and missing environment variables. An optional local Failure Memory can recall prior outcomes for matching diagnostic signatures across GitHub Actions, Vercel, and Render.
 
 ## GitHub Actions integration
 
@@ -96,12 +96,15 @@ The action retrieves failed job and step metadata, analyzes the associated logs,
 - Redacts several common token and secret formats before including evidence in reports.
 - Runs locally without an AI API key or external AI service.
 - Includes synthetic regression corpora for CI and deployment diagnostics.
+- Offers opt-in cross-provider Failure Memory: exact diagnostic fingerprints, environment-context digests, and user-recorded fixed/regressed/unresolved/unknown outcomes.
+- Keeps Failure Memory local in SQLite; it stores no raw logs or source code and is exposed through explicit MCP tools.
+- Can optionally attach matching historical outcomes to MCP CI/deployment analysis results.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
 
 ## Product direction
 
-The goal is a developer workflow agent that correlates repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes. Provider access is read-only; any future remediation capability will require separate, explicit authorization.
+The goal is a developer workflow agent that correlates repository changes, CI logs, and deployment telemetry to produce evidence-backed diagnostics and opt-in fixes. Its differentiating loop is Failure-to-Outcome Memory: identify a recurring failure signature, inspect prior outcomes across providers, validate a proposed fix, then explicitly record what happened after CI/deployment. See [Failure Memory](docs/FAILURE_MEMORY.md) and [competitive positioning](docs/COMPETITIVE_POSITIONING.md). Provider access is read-only; any future remediation capability will require separate, explicit authorization.
 
 ## Roadmap
 
@@ -122,6 +125,9 @@ The goal is a developer workflow agent that correlates repository changes, CI lo
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [x] In-memory validation of supplied patch diffs against exact deployment-commit source
 - [x] Optional local MCP server for CI, deployment, and patch diagnostics
+- [x] Local cross-provider failure fingerprint and outcome memory
+- [x] MCP lookup/record tools for fixed, regressed, unresolved, and unknown outcomes
+- [x] Optional historical-memory enrichment for MCP diagnostics
 - [ ] Human-approved patch application and pull-request workflow
 
 ## Design principles
