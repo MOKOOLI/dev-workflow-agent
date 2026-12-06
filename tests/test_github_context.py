@@ -55,6 +55,7 @@ def test_fetches_actions_runs_and_changed_files_for_commit():
     "repository,sha,run_limit,file_limit",
     [
         ("bad-repository", "abcdef1234567", 10, 50),
+        ("owner/..", "abcdef1234567", 10, 50),
         ("owner/repo", "not-a-sha", 10, 50),
         ("owner/repo", "abcdef1234567", 0, 50),
         ("owner/repo", "abcdef1234567", 10, 101),
