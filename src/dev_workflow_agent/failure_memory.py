@@ -11,6 +11,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from dev_workflow_agent.analyzer import redact_secrets
 
@@ -30,6 +31,23 @@ def _clean_identifier(value: str, field: str, limit: int = 80) -> str:
     if not _IDENTIFIER.fullmatch(cleaned):
         raise ValueError(f"{field} contains unsupported characters.")
     return cleaned
+
+
+def _normalize_evidence_refs(refs: list[str] | None) -> list[str]:
+    """Accept HTTPS evidence URLs while discarding query strings and fragments."""
+    values = refs or []
+    if not isinstance(values, list) or len(values) > _MAX_REFS:
+        raise ValueError(f"evidence_refs must be a list with at most {_MAX_REFS} URLs.")
+    normalized: list[str] = []
+    for ref in values:
+        if not isinstance(ref, str) or len(ref) > 500:
+            raise ValueError("Each evidence reference must be an HTTPS URL of at most 500 characters.")
+        parsed = urlsplit(ref)
+        if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+            raise ValueError("Each evidence reference must be a credential-free HTTPS URL.")
+        safe_url = urlunsplit(("https", parsed.netloc, parsed.path, "", ""))
+        normalized.append(redact_secrets(safe_url))
+    return normalized
 
 
 def _failure_fingerprint(rule_id: str, category: str, context_fingerprint: str) -> str:
@@ -126,11 +144,7 @@ class FailureMemory:
             raise ValueError(f"remediation_summary must be at most {_MAX_SUMMARY} characters.")
         if not isinstance(fix_commit, str) or (fix_commit and not _COMMIT.fullmatch(fix_commit)):
             raise ValueError("fix_commit must be an abbreviated or full hexadecimal Git SHA.")
-        refs = evidence_refs or []
-        if not isinstance(refs, list) or len(refs) > _MAX_REFS:
-            raise ValueError(f"evidence_refs must be a list with at most {_MAX_REFS} URLs.")
-        if any(not isinstance(ref, str) or not ref.startswith("https://") or len(ref) > 500 for ref in refs):
-            raise ValueError("Each evidence reference must be an HTTPS URL of at most 500 characters.")
+        refs = _normalize_evidence_refs(evidence_refs)
         if outcome == "verified_fixed" and not refs:
             raise ValueError("verified_fixed requires at least one evidence reference.")
         safe_summary = redact_secrets(remediation_summary).replace("\r", " ").replace("\n", " ")[:_MAX_SUMMARY]
