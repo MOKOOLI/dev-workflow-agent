@@ -107,7 +107,7 @@ export RENDER_API_KEY="..."
 devworkflow passport create-live evidence-input.json --ci-run-id 123456789 --deployment-provider render --deployment-id dep_xxx --service-id srv_xxx --output recovery-passport.json
 ```
 
-This records `complete_provider_checked_unattested` only after both live API checks succeed and both commits match. Sign the resulting bundle with Ed25519 and verify it against a trusted public key:
+This records `complete_provider_checked_unattested` only after both live API checks succeed and both commits match. Install the project from its source checkout with the signing extra (`pip install -e '.[signing]'`), then sign the resulting bundle with Ed25519 and verify it against a trusted public key:
 
 ```bash
 export DEVWORKFLOW_SIGNING_PASSPHRASE='use-a-long-unique-secret'
