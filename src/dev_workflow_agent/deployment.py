@@ -40,14 +40,14 @@ _DEPLOYMENT_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
         "Next.js deployment failed during TypeScript validation",
         "high",
         "Find the preceding TypeScript diagnostic with its file and line number. Fix the source type error; the final build-exit message is only a summary.",
-        re.compile(r"Failed to type check\.|Type error:", re.I),
+        re.compile(r"Failed to type check[.]|Type error:", re.I),
     ),
     (
         "vercel-missing-output-directory",
         "Vercel output directory was not found",
         "high",
         "Check the framework preset, build output directory, and build command. Confirm that the configured directory is created by the build.",
-        re.compile(r"No Output Directory named .+ found|Output directory ['\\"].+['\\"] does not exist", re.I),
+        re.compile(r"No Output Directory named .+ found|Output directory ['\"].+['\"] does not exist", re.I),
     ),
     (
         "vercel-function-invocation",
@@ -68,14 +68,14 @@ _DEPLOYMENT_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
         "Vercel build command failed",
         "medium",
         "Review the configured build command and the first compiler or package-manager error above this summary line.",
-        re.compile(r"Error: Command ['\\"].+['\\"] exited with [1-9]\\d*|Build failed with exit code [1-9]\\d*", re.I),
+        re.compile(r"Error: Command ['\"].+['\"] exited with [1-9][0-9]*|Build failed with exit code [1-9][0-9]*", re.I),
     ),
     (
         "vercel-edge-runtime",
         "Vercel Edge Runtime compatibility error",
         "high",
         "Check whether the dependency uses Node.js APIs unavailable in the Edge Runtime, or move the route to a Node.js runtime if supported.",
-        re.compile(r"The Edge Runtime does not support Node\\.js ['\\"]?([^'\\\"\\s]+)?|Edge Function.*not supported", re.I),
+        re.compile(r"The Edge Runtime does not support Node[.]js ['\"]?([^'\"\s]+)?|Edge Function.*not supported", re.I),
     ),
     (
         "render-health-check",
@@ -96,14 +96,14 @@ _DEPLOYMENT_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
         "Render service process exited unsuccessfully",
         "medium",
         "Inspect the first application exception before the exit summary. Check the start command, runtime version, and required environment variables.",
-        re.compile(r"Exited with status [1-9]\\d*|Process exited with code [1-9]\\d*", re.I),
+        re.compile(r"Exited with status [1-9][0-9]*|Process exited with code [1-9][0-9]*", re.I),
     ),
     (
         "render-dependency-install",
         "Render dependency installation failed",
         "high",
         "Check the package manifest and lockfile, runtime version, and package registry availability. Reproduce the install command locally.",
-        re.compile(r"Failed to install dependencies|npm ci can only install packages when your package\\.json and package-lock\\.json are in sync|Could not find a version that satisfies the requirement", re.I),
+        re.compile(r"Failed to install dependencies|npm ci can only install packages when your package[.]json and package-lock[.]json are in sync|Could not find a version that satisfies the requirement", re.I),
     ),
     (
         "deployment-database-connection",
@@ -116,14 +116,14 @@ _DEPLOYMENT_RULES: list[tuple[str, str, str, str, re.Pattern[str]]] = [
         "deployment-missing-environment",
         "A required environment variable appears to be missing",
         "medium",
-        "Compare required variable names with the deployment environment configuration. Do not copy secret values into logs or reports.",
-        re.compile(r"(?:Missing required environment variable|Environment variable .+ is not defined|process\\.env\\.[A-Z0-9_]+ is undefined)", re.I),
+        "Compare required variable names with the deployment environment configuration. Do not copy secret values into reports.",
+        re.compile(r"(?:Missing required environment variable|Environment variable .+ is not defined|process[.]env[.][A-Z0-9_]+ is undefined)", re.I),
     ),
 ]
 
 _PROVIDER_MARKERS = {
     "vercel": re.compile(r"vercel|vc build|@vercel/|next build", re.I),
-    "render": re.compile(r"render(?:\\.com)?|rendering service|render deploy", re.I),
+    "render": re.compile(r"render(?:[.]com)?|rendering service|render deploy", re.I),
 }
 
 
