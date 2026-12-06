@@ -77,7 +77,9 @@ def _read_log(path: Path) -> str:
 
 
 def _safe_markdown(value: object, *, limit: int = 200) -> str:
-    return str(value).replace("\r", " ").replace("\n", " ").replace("|", "\\|")[:limit]
+    text = str(value).replace("\r", " ").replace("\n", " ")
+    allowed = " /._:-@+"
+    return "".join(char if char.isalnum() or char in allowed else " " for char in text)[:limit]
 
 
 def _github_markdown(context: GitHubCommitContext) -> str:
