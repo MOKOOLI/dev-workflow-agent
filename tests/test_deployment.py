@@ -51,5 +51,5 @@ def test_provider_detection_is_conservative_for_mixed_logs():
 
 
 def test_rejects_invalid_max_findings():
-    with pytest.raises(ValueError, match="max-findings"):
+    with pytest.raises(ValueError, match="max_findings"):
         analyze_deployment_text("Build failed", max_findings=0)
