@@ -25,6 +25,7 @@ No pull-request write, issue write, or contents write permission is needed. The 
 - The analysis workflow is triggered by `workflow_run`, so keep its workflow definition on the trusted default branch.
 - Do not check out or execute code from the triggering pull request in this privileged workflow.
 - The action downloads logs as data; it does not run commands found in logs.
+- The GitHub bearer token is used only for the API request. Redirects are handled explicitly and the token is never forwarded to the signed log-storage URL.
 - The analyzer applies best-effort redaction to common credential formats before writing report evidence.
 - Reports may still contain sensitive information. Limit artifact access and review reports before sharing.
 - The log download and archive parser enforce compressed and expanded size limits.
