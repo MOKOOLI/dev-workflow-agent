@@ -162,6 +162,8 @@ def verify_passport(passport: dict[str, Any]) -> dict[str, Any]:
     except PassportError as exc:
         errors.append(str(exc))
         normalized = {}
+    if normalized and unsigned != normalized:
+        errors.append("Passport contains unknown, altered, or non-canonical schema fields.")
     actual = hashlib.sha256(_canonical_json(normalized)).hexdigest() if normalized else ""
     if not isinstance(supplied, str) or not re.fullmatch(r"[0-9a-f]{64}", supplied):
         errors.append("Integrity digest is malformed.")
