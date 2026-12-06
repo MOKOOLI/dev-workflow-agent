@@ -107,7 +107,16 @@ export RENDER_API_KEY="..."
 devworkflow passport create-live evidence-input.json --ci-run-id 123456789 --deployment-provider render --deployment-id dep_xxx --service-id srv_xxx --output recovery-passport.json
 ```
 
-This records `complete_provider_checked_unattested` only after both live API checks succeed and both commits match. It is not a signed attestation. See [live Recovery Passport builder](docs/LIVE_RECOVERY_PASSPORT.md).
+This records `complete_provider_checked_unattested` only after both live API checks succeed and both commits match. Sign the resulting bundle with Ed25519 and verify it against a trusted public key:
+
+```bash
+export DEVWORKFLOW_SIGNING_PASSPHRASE='use-a-long-unique-secret'
+devworkflow passport keygen --private-key-path ~/.config/devworkflow/recovery-private.pem --public-key-path ./recovery-public.pem
+devworkflow passport sign recovery-passport.json --private-key-path ~/.config/devworkflow/recovery-private.pem --key-id production-recovery-2026 --output recovery-passport.signed.json
+devworkflow passport verify recovery-passport.signed.json --public-key ./recovery-public.pem
+```
+
+See [live Recovery Passport builder](docs/LIVE_RECOVERY_PASSPORT.md) and [Ed25519 signing and trust model](docs/SIGNED_RECOVERY_PASSPORTS.md). A signature authenticates the signing key, not the truth of provider claims; distribute and pin public keys through a trusted channel.
 
 ## GitHub Actions integration
 
