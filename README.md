@@ -87,6 +87,18 @@ export GITHUB_TOKEN="..."  # read-only Actions access; never put the token in JS
 
 Live GitHub evidence checks repository identity, exact commit SHA, completed status, and successful conclusion. See [live evidence verification and trust boundaries](docs/LIVE_EVIDENCE_VERIFICATION.md).
 
+Verify a specific live deployment directly with Vercel or Render:
+
+```bash
+export VERCEL_TOKEN="..."
+devworkflow passport verify-deployment --provider vercel --deployment-id dpl_xxx --team-id team_xxx --commit-sha FULL_COMMIT_SHA
+
+export RENDER_API_KEY="..."
+devworkflow passport verify-deployment --provider render --deployment-id dep_xxx --service-id srv_xxx --commit-sha FULL_COMMIT_SHA
+```
+
+See [live deployment verification](docs/LIVE_DEPLOYMENT_VERIFICATION.md) for the API checks and limitations.
+
 ## GitHub Actions integration
 
 Automatically analyze a failed workflow run and receive a report artifact:
