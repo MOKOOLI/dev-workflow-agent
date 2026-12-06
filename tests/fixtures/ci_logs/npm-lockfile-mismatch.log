@@ -1,0 +1,2 @@
+npm ci can only install packages when your package.json and package-lock.json are in sync
+Missing: example-lib@2.0.0 from lock file

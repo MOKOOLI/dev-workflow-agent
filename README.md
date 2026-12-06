@@ -40,12 +40,13 @@ The action downloads logs from the completed run and uploads `report.md`, `repor
 
 ## Current capabilities
 
-- Detects common Python, Node.js, TypeScript, test, permissions, timeout, and network failure signals.
+- Detects Python dependency/import/syntax/test issues, Node.js module and heap failures, npm lockfile problems, TypeScript errors, Git authentication failures, Docker image pull errors, disk exhaustion, permissions, timeouts, and network failures.
 - Includes matching log evidence, source log filename, and line number in findings.
 - Produces Markdown and JSON reports.
 - Redacts several common token and secret formats before including evidence in reports.
 - Runs locally without an API key or external AI service.
 - GitHub Action downloads completed workflow logs and uploads a diagnostic artifact.
+- Includes a synthetic regression corpus to guard against known false positives and missed patterns.
 
 Secret redaction is best-effort. Review reports before sharing them, especially when logs contain private infrastructure details.
 
@@ -61,7 +62,8 @@ CI failure investigation is the first workflow, not the final product. The plann
 - [x] Best-effort secret redaction
 - [x] Python package and CLI
 - [x] GitHub Actions integration
-- [ ] Sanitized regression corpus based on real failures
+- [x] Synthetic CI failure regression corpus
+- [ ] Expand regression coverage with sanitized, consented real-world examples
 - [ ] Deeper Node.js and framework-specific diagnostics
 - [ ] Optional AI explanations with explicit cost and privacy controls
 - [ ] Opt-in patch proposals and pull requests
