@@ -140,7 +140,7 @@ def test_vercel_source_context_is_opt_in_and_added_to_report(monkeypatch, tmp_pa
         source="preview.example.vercel.app",
         commit_sha="a" * 40,
         commit_message="type error",
-        log_text="src/app.ts:10: error TS2322: Type mismatch",
+        log_text="src/app.ts:10: Property 'data' does not exist on type 'AlertItem[]'.",
     )
     from dev_workflow_agent.github_context import GitHubCommitContext
 
