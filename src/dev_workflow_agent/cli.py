@@ -12,13 +12,13 @@ from dev_workflow_agent import __version__
 from dev_workflow_agent.analyzer import analyze_file
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
 from dev_workflow_agent.github_context import GitHubCommitContext, fetch_github_commit_context
+from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
     ProviderAPIError,
     fetch_render_latest_deployment,
     fetch_vercel_failed_deployment,
 )
 from dev_workflow_agent.report import to_json, to_markdown
-from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.triage import build_triage, triage_to_markdown
 
 
