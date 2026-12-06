@@ -1,0 +1,101 @@
+import asyncio
+
+from mcp import Client
+
+from dev_workflow_agent.mcp_server import server
+
+
+def test_mcp_server_exposes_ci_deployment_and_patch_tools():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            tools = await client.list_tools()
+            names = {tool.name for tool in tools.tools}
+            assert names == {
+                "analyze_ci_log",
+                "analyze_deployment_log",
+                "validate_patch_proposal",
+            }
+
+    asyncio.run(scenario())
+
+
+def test_mcp_ci_tool_returns_structured_redacted_findings():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "analyze_ci_log",
+                {
+                    "log_text": (
+                        "ModuleNotFoundError: No module named 'requests' "
+                        "API_KEY=super-secret-value"
+                    )
+                },
+            )
+            payload = result.structured_content
+            assert payload["finding_count"] == 1
+            assert payload["findings"][0]["rule_id"] == "python-missing-module"
+            assert "super-secret-value" not in str(payload)
+
+    asyncio.run(scenario())
+
+
+def test_mcp_deployment_tool_returns_triage_and_review_only_proposals():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "analyze_deployment_log",
+                {
+                    "log_text": (
+                        "Error: ENOENT: no such file or directory, "
+                        "open '.next/server/app.js'"
+                    )
+                },
+            )
+            payload = result.structured_content
+            assert "findings" in payload
+            assert "triage" in payload
+            assert "proposals" in payload
+            assert all(item["auto_apply"] is False for item in payload["proposals"])
+
+    asyncio.run(scenario())
+
+
+def test_mcp_patch_tool_never_returns_file_contents_or_applies_patch():
+    patch_text = """--- a/src/app.py
++++ b/src/app.py
+@@ -1 +1 @@
+-value = 1
++value = 2
+"""
+
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "validate_patch_proposal",
+                {
+                    "patch_text": patch_text,
+                    "source_files": {"src/app.py": "value = 1\n"},
+                    "evidence_linked_paths": ["src/app.py"],
+                },
+            )
+            payload = result.structured_content
+            assert payload["valid"] is True
+            assert payload["validated_paths"] == ["src/app.py"]
+            assert payload["applied"] is False
+            assert payload["written_to_disk"] is False
+            assert payload["requires_human_approval"] is True
+            assert "new_content" not in str(payload)
+
+    asyncio.run(scenario())
+
+
+def test_mcp_tool_rejects_oversized_logs():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "analyze_ci_log",
+                {"log_text": "x" * (1024 * 1024 + 1)},
+            )
+            assert result.is_error is True
+
+    asyncio.run(scenario())
