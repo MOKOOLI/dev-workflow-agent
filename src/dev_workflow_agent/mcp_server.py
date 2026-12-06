@@ -8,7 +8,7 @@ from typing import Any
 from mcp.server import MCPServer
 
 from dev_workflow_agent.analyzer import analyze_text
-from dev_workflow_agent.deployment import analyze_deployment_text
+from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
 from dev_workflow_agent.failure_memory import FailureMemory
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals
@@ -30,22 +30,45 @@ def _validate_log(log_text: str, max_findings: int) -> None:
         raise ValueError("max_findings must be between 1 and 50.")
 
 
+def _lookup_findings(findings, provider: str) -> dict[str, Any]:
+    """Attach exact-signature historical outcomes without making causal claims."""
+    memory = FailureMemory()
+    matches: dict[str, Any] = {}
+    for finding in findings[:MAX_FINDINGS]:
+        result = memory.lookup(
+            rule_id=finding.rule_id,
+            category=finding.category,
+            limit=5,
+        )
+        if result["total_matches"]:
+            matches[finding.rule_id] = {**result, "current_provider": provider}
+    return matches
+
+
 @server.tool()
-def analyze_ci_log(log_text: str, max_findings: int = 25) -> dict[str, Any]:
+def analyze_ci_log(
+    log_text: str, max_findings: int = 25, include_memory: bool = False
+) -> dict[str, Any]:
     """Analyze CI log text and return redacted, evidence-backed diagnostic findings."""
     _validate_log(log_text, max_findings)
     findings = analyze_text(log_text, max_findings=max_findings)
-    return json.loads(to_json(findings))
+    payload = json.loads(to_json(findings))
+    if include_memory:
+        payload["failure_memory"] = _lookup_findings(findings, "github-actions")
+    return payload
 
 
 @server.tool()
-def analyze_deployment_log(log_text: str, max_findings: int = 25) -> dict[str, Any]:
+def analyze_deployment_log(
+    log_text: str, max_findings: int = 25, include_memory: bool = False
+) -> dict[str, Any]:
     """Analyze Vercel, Render, or generic deployment logs with triage and review-only fix plans."""
     _validate_log(log_text, max_findings)
     findings = analyze_deployment_text(log_text, max_findings=max_findings)
     triage = build_triage(findings)
     proposals = build_patch_proposals(findings, triage)
-    return {
+    provider = detect_deployment_provider(log_text)
+    result = {
         "schema_version": "1",
         "finding_count": len(findings),
         "findings": [finding.to_dict() for finding in findings],
@@ -57,6 +80,9 @@ def analyze_deployment_log(log_text: str, max_findings: int = 25) -> dict[str, A
             "No repository, deployment, or file changes are performed.",
         ],
     }
+    if include_memory:
+        result["failure_memory"] = _lookup_findings(findings, provider)
+    return result
 
 
 @server.tool()
