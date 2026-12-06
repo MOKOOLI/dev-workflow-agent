@@ -85,6 +85,9 @@ def _validate_payload(payload: dict[str, Any]) -> dict[str, Any]:
     if patch.get("valid") is not True:
         raise PassportError("patch_validation.valid must be true.")
     patch_commit = _commit(patch.get("based_on_commit"), "patch_validation.based_on_commit")
+    patch_digest = _required_text(patch.get("patch_sha256"), "patch_validation.patch_sha256", 64).lower()
+    if not _FINGERPRINT_PATTERN.fullmatch(patch_digest):
+        raise PassportError("patch_validation.patch_sha256 must be a 64-character SHA-256 hex digest.")
     if patch_commit != source_commit:
         raise PassportError("Patch validation must reference the exact source commit.")
     paths = patch.get("paths")
@@ -126,7 +129,7 @@ def _validate_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "created_at": _required_text(payload.get("created_at") or datetime.now(UTC).isoformat(), "created_at", 64),
         "failure": {"fingerprint": fingerprint, "provider": failure_provider, "run_url": failure_url},
         "source": {"repository": repository, "commit_sha": source_commit},
-        "patch_validation": {"valid": True, "based_on_commit": patch_commit, "paths": safe_paths},
+        "patch_validation": {"valid": True, "based_on_commit": patch_commit, "patch_sha256": patch_digest, "paths": safe_paths},
         "recovery": {"commit_sha": recovery_commit},
         "ci": {"provider": ci_provider, "run_id": ci_run_id, "url": ci_url, "conclusion": ci_conclusion, "commit_sha": ci_commit, "evidence_origin": ci_origin},
         "deployment": {"provider": deploy_provider, "deployment_id": deploy_id, "url": deploy_url, "status": deploy_status.lower(), "commit_sha": deploy_commit, "evidence_origin": deploy_origin},
@@ -142,7 +145,8 @@ def create_passport(payload: dict[str, Any]) -> dict[str, Any]:
         "The checksum detects changes only when compared with a trusted copy; it is not a digital signature.",
         "Offline verification validates structure and consistency, not provider authenticity.",
         "provider_api is a provenance claim in this bundle until independently fetched and checked.",
-        "No patch is applied and no repository, CI, or deployment action is performed.",
+        "The bundle does not prove that the recovery commit contains the validated patch; no patch is applied by this tool.",
+        "No repository, CI, or deployment action is performed.",
     ]
     return passport
 
