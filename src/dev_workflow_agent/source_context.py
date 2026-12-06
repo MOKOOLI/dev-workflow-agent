@@ -105,7 +105,7 @@ def fetch_github_source_context(
                     "patch_generated": False,
                 }
             )
-        except (ValueError, UnicodeDecodeError):
+        except ValueError:
             results.append(
                 {
                     "path": path,
