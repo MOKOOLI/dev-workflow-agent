@@ -1,0 +1,261 @@
+"""Read-only Vercel and Render deployment log retrieval."""
+
+from __future__ import annotations
+
+import json
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+_MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+_TIMEOUT_SECONDS = 20
+_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,200}$")
+
+
+class ProviderAPIError(RuntimeError):
+    """A safe, non-secret-bearing provider API error."""
+
+
+@dataclass(frozen=True)
+class DeploymentLogBundle:
+    """Normalized deployment metadata and log text from a provider."""
+
+    provider: str
+    deployment_id: str
+    status: str
+    source: str
+    commit_sha: str | None
+    commit_message: str | None
+    log_text: str
+
+
+class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
+        """Refuse redirects so bearer credentials cannot cross origins."""
+        return None
+
+
+def _validate_id(value: str, label: str) -> str:
+    if not _ID_PATTERN.fullmatch(value):
+        raise ValueError(f"Invalid {label}.")
+    return value
+
+
+def _get_json(
+    base_url: str,
+    path: str,
+    params: dict[str, str | int | list[str]],
+    token: str,
+) -> Any:
+    if not token.strip():
+        raise ValueError("A provider API token is required.")
+    query = urllib.parse.urlencode(params, doseq=True)
+    url = f"{base_url}{path}?{query}" if query else f"{base_url}{path}"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "dev-workflow-agent/0.1",
+        },
+        method="GET",
+    )
+    opener = urllib.request.build_opener(_NoRedirectHandler())
+    try:
+        with opener.open(request, timeout=_TIMEOUT_SECONDS) as response:
+            payload = response.read(_MAX_RESPONSE_BYTES + 1)
+    except urllib.error.HTTPError as exc:
+        if 300 <= exc.code < 400:
+            raise ProviderAPIError("Provider API redirect refused for credential safety.") from None
+        if exc.code in (401, 403):
+            raise ProviderAPIError(
+                f"Provider API authorization failed (HTTP {exc.code}); check token and read permissions."
+            ) from None
+        if exc.code == 404:
+            raise ProviderAPIError("Provider resource was not found or is not accessible.") from None
+        if exc.code == 429:
+            raise ProviderAPIError("Provider API rate limit reached; retry later.") from None
+        raise ProviderAPIError(f"Provider API request failed (HTTP {exc.code}).") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise ProviderAPIError("Could not reach the provider API.") from None
+
+    if len(payload) > _MAX_RESPONSE_BYTES:
+        raise ProviderAPIError("Provider API response exceeded the 10 MB safety limit.")
+    try:
+        return json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ProviderAPIError("Provider API returned an invalid JSON response.") from None
+
+
+def _extract_log_lines(payload: Any) -> list[str]:
+    if isinstance(payload, dict):
+        entries = payload.get("events") or payload.get("logs") or payload.get("data") or []
+    else:
+        entries = payload
+    if not isinstance(entries, list):
+        raise ProviderAPIError("Provider log response had an unexpected format.")
+
+    lines: list[str] = []
+    for entry in entries:
+        if isinstance(entry, str):
+            lines.append(entry)
+            continue
+        if not isinstance(entry, dict):
+            continue
+        message = (
+            entry.get("text")
+            or entry.get("message")
+            or entry.get("log")
+            or entry.get("output")
+        )
+        if isinstance(message, str) and message:
+            lines.append(message)
+    return lines
+
+
+def fetch_vercel_failed_deployment(
+    token: str,
+    project_id: str,
+    team_id: str,
+    *,
+    limit: int = 5,
+) -> DeploymentLogBundle:
+    """Fetch the newest failed Vercel deployment and its build events."""
+    _validate_id(project_id, "Vercel project ID")
+    _validate_id(team_id, "Vercel team ID")
+    if not 1 <= limit <= 20:
+        raise ValueError("limit must be between 1 and 20")
+
+    deployments = _get_json(
+        "https://api.vercel.com",
+        "/v6/deployments",
+        {"projectId": project_id, "teamId": team_id, "state": "ERROR", "limit": limit},
+        token,
+    )
+    if not isinstance(deployments, dict) or not isinstance(deployments.get("deployments"), list):
+        raise ProviderAPIError("Vercel deployment response had an unexpected format.")
+    candidates = deployments["deployments"]
+    if not candidates:
+        raise ProviderAPIError(f"No failed Vercel deployments found in the latest {limit} results.")
+
+    deployment = candidates[0]
+    if not isinstance(deployment, dict):
+        raise ProviderAPIError("Vercel deployment record had an unexpected format.")
+    deployment_id = deployment.get("id")
+    if not isinstance(deployment_id, str):
+        raise ProviderAPIError("Vercel deployment record did not include an ID.")
+    _validate_id(deployment_id, "Vercel deployment ID")
+
+    events = _get_json(
+        "https://api.vercel.com",
+        f"/v3/deployments/{urllib.parse.quote(deployment_id, safe='')}/events",
+        {"builds": 1, "limit": 200, "teamId": team_id},
+        token,
+    )
+    lines = _extract_log_lines(events)
+    meta = deployment.get("meta") if isinstance(deployment.get("meta"), dict) else {}
+    return DeploymentLogBundle(
+        provider="vercel",
+        deployment_id=deployment_id,
+        status=str(deployment.get("state") or "unknown"),
+        source=str(deployment.get("url") or deployment_id),
+        commit_sha=meta.get("githubCommitSha") if isinstance(meta.get("githubCommitSha"), str) else None,
+        commit_message=meta.get("githubCommitMessage") if isinstance(meta.get("githubCommitMessage"), str) else None,
+        log_text="\n".join(lines),
+    )
+
+
+def _render_timestamp(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def fetch_render_latest_deployment(
+    token: str,
+    service_id: str,
+    owner_id: str,
+    *,
+    limit: int = 5,
+) -> DeploymentLogBundle:
+    """Fetch the newest failed Render deployment (or latest deployment) and build logs."""
+    _validate_id(service_id, "Render service ID")
+    _validate_id(owner_id, "Render workspace ID")
+    if not 1 <= limit <= 20:
+        raise ValueError("limit must be between 1 and 20")
+
+    deploy_payload = _get_json(
+        "https://api.render.com",
+        f"/v1/services/{urllib.parse.quote(service_id, safe='')}/deploys",
+        {"limit": limit},
+        token,
+    )
+    if not isinstance(deploy_payload, list):
+        raise ProviderAPIError("Render deploy response had an unexpected format.")
+    deploys = [
+        item.get("deploy", item)
+        for item in deploy_payload
+        if isinstance(item, dict) and isinstance(item.get("deploy", item), dict)
+    ]
+    if not deploys:
+        raise ProviderAPIError(f"No Render deployments found in the latest {limit} results.")
+
+    failed_statuses = {"build_failed", "update_failed", "pre_deploy_failed"}
+    deployment = next(
+        (item for item in deploys if str(item.get("status", "")).lower() in failed_statuses),
+        deploys[0],
+    )
+    deployment_id = deployment.get("id")
+    if not isinstance(deployment_id, str):
+        raise ProviderAPIError("Render deployment record did not include an ID.")
+    _validate_id(deployment_id, "Render deployment ID")
+
+    log_lines: list[str] = []
+    build_id = deployment.get("buildId")
+    if isinstance(build_id, str) and build_id:
+        params: dict[str, str | int | list[str]] = {
+            "ownerId": owner_id,
+            "resource": [service_id],
+            "build": [build_id],
+            "type": ["build"],
+            "limit": 100,
+        }
+        start_time = _render_timestamp(deployment.get("createdAt"))
+        end_time = _render_timestamp(deployment.get("finishedAt"))
+        if start_time:
+            params["startTime"] = start_time
+        if end_time:
+            params["endTime"] = end_time
+        log_payload = _get_json("https://api.render.com", "/v1/logs", params, token)
+        log_lines.extend(_extract_log_lines(log_payload))
+
+    event_payload = _get_json(
+        "https://api.render.com",
+        f"/v1/services/{urllib.parse.quote(service_id, safe='')}/events",
+        {"limit": 50},
+        token,
+    )
+    event_lines = _extract_log_lines(event_payload)
+    if event_lines:
+        log_lines.extend(f"[Render event] {line}" for line in event_lines)
+
+    commit = deployment.get("commit") if isinstance(deployment.get("commit"), dict) else {}
+    return DeploymentLogBundle(
+        provider="render",
+        deployment_id=deployment_id,
+        status=str(deployment.get("status") or "unknown"),
+        source=service_id,
+        commit_sha=commit.get("id") if isinstance(commit.get("id"), str) else None,
+        commit_message=commit.get("message") if isinstance(commit.get("message"), str) else None,
+        log_text="\n".join(log_lines),
+    )
