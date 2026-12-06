@@ -30,9 +30,11 @@ def test_analyzes_multiple_job_logs_and_keeps_filename_evidence():
 
 
 def test_redacts_secrets_before_returning_evidence():
-    archive = make_archive({"job.txt": "API_KEY=super-secret-value\n"})
+    archive = make_archive({"job.txt": "npm ERR! API_KEY=super-secret-value\n"})
     findings, _ = analyze_log_archive(archive)
-    assert findings == []
+    assert len(findings) == 1
+    assert "super-secret-value" not in findings[0].evidence
+    assert "[REDACTED]" in findings[0].evidence
 
 
 def test_rejects_invalid_archive():
@@ -40,11 +42,20 @@ def test_rejects_invalid_archive():
         analyze_log_archive(b"not-a-zip")
 
 
-@pytest.mark.parametrize("repository,run_id,token", [
-    ("bad-format", "123", "token"),
-    ("owner/repo", "not-a-number", "token"),
-    ("owner/repo", "123", ""),
-])
+def test_rejects_zero_findings_limit():
+    with pytest.raises(ValueError, match="max-findings"):
+        analyze_log_archive(make_archive({"job.txt": "npm ERR!"}), max_findings=0)
+
+
+@pytest.mark.parametrize(
+    "repository,run_id,token",
+    [
+        ("bad-format", "123", "token"),
+        ("owner/repo?x=1", "123", "token"),
+        ("owner/repo", "not-a-number", "token"),
+        ("owner/repo", "123", ""),
+    ],
+)
 def test_validates_download_arguments(repository, run_id, token):
     with pytest.raises(ValueError):
         download_run_logs(repository, run_id, token)
