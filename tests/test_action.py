@@ -1,5 +1,7 @@
 import zipfile
 from io import BytesIO
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 import pytest
 
@@ -45,6 +47,54 @@ def test_rejects_invalid_archive():
 def test_rejects_zero_findings_limit():
     with pytest.raises(ValueError, match="max-findings"):
         analyze_log_archive(make_archive({"job.txt": "npm ERR!"}), max_findings=0)
+
+
+def test_does_not_forward_github_token_to_redirected_storage():
+    redirect = HTTPError(
+        "https://api.github.com/repos/owner/repo/actions/runs/123/logs",
+        302,
+        "Found",
+        {"Location": "https://storage.example.test/signed-archive"},
+        BytesIO(),
+    )
+
+    class FakeOpener:
+        def __init__(self):
+            self.requests = []
+
+        def open(self, request, timeout):
+            self.requests.append(request)
+            if len(self.requests) == 1:
+                raise redirect
+            return BytesIO(b"archive-bytes")
+
+    fake_opener = FakeOpener()
+    with patch("action.run_workflow.urllib.request.build_opener", return_value=fake_opener):
+        payload = download_run_logs("owner/repo", "123", "sensitive-github-token")
+
+    assert payload == b"archive-bytes"
+    first_headers = {key.lower(): value for key, value in fake_opener.requests[0].header_items()}
+    second_headers = {key.lower(): value for key, value in fake_opener.requests[1].header_items()}
+    assert first_headers["authorization"] == "Bearer sensitive-github-token"
+    assert "authorization" not in second_headers
+
+
+def test_rejects_non_https_redirect():
+    redirect = HTTPError(
+        "https://api.github.com/repos/owner/repo/actions/runs/123/logs",
+        302,
+        "Found",
+        {"Location": "http://insecure.example.test/logs"},
+        BytesIO(),
+    )
+
+    class FakeOpener:
+        def open(self, request, timeout):
+            raise redirect
+
+    with patch("action.run_workflow.urllib.request.build_opener", return_value=FakeOpener()):
+        with pytest.raises(WorkflowLogError, match="unsafe log download redirect"):
+            download_run_logs("owner/repo", "123", "token")
 
 
 @pytest.mark.parametrize(
