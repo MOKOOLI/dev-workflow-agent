@@ -315,3 +315,92 @@ def fetch_render_latest_deployment(
         commit_message=commit.get("message") if isinstance(commit.get("message"), str) else None,
         log_text="\n".join(log_lines),
     )
+
+
+
+def _validate_expected_commit(commit_sha: str) -> str:
+    if not isinstance(commit_sha, str) or not re.fullmatch(r"[0-9a-fA-F]{40,64}", commit_sha):
+        raise ValueError("Expected commit must be a full 40- to 64-character Git SHA.")
+    return commit_sha.lower()
+
+
+def verify_vercel_deployment(
+    token: str,
+    deployment_id: str,
+    team_id: str,
+    expected_commit_sha: str,
+) -> dict[str, Any]:
+    """Verify a Vercel deployment's ready state and Git commit via its API."""
+    _validate_id(deployment_id, "Vercel deployment ID")
+    _validate_id(team_id, "Vercel team ID")
+    expected = _validate_expected_commit(expected_commit_sha)
+    payload = _get_json(
+        "https://api.vercel.com",
+        f"/v13/deployments/{urllib.parse.quote(deployment_id, safe='')}",
+        {"teamId": team_id},
+        token,
+    )
+    if not isinstance(payload, dict):
+        raise ProviderAPIError("Vercel deployment response had an unexpected format.")
+    actual_id = payload.get("id") or payload.get("uid")
+    if actual_id != deployment_id:
+        raise ProviderAPIError("Vercel API returned a different deployment ID.")
+    meta = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
+    git_source = payload.get("gitSource") if isinstance(payload.get("gitSource"), dict) else {}
+    actual_commit = meta.get("githubCommitSha") or git_source.get("sha")
+    if not isinstance(actual_commit, str) or actual_commit.lower() != expected:
+        raise ProviderAPIError("Vercel deployment commit does not match the recovery commit.")
+    state = payload.get("readyState")
+    if state != "READY":
+        raise ProviderAPIError(f"Vercel deployment is not READY; observed state={state!r}.")
+    return {
+        "provider": "vercel",
+        "deployment_id": deployment_id,
+        "status": "ready",
+        "commit_sha": expected,
+        "verified": True,
+        "verified_by": "vercel_api",
+        "team_id": team_id,
+        "observed_at": datetime.now(UTC).isoformat(),
+    }
+
+
+def verify_render_deployment(
+    token: str,
+    service_id: str,
+    deployment_id: str,
+    expected_commit_sha: str,
+) -> dict[str, Any]:
+    """Verify a Render deployment's live state and Git commit via its API."""
+    _validate_id(service_id, "Render service ID")
+    _validate_id(deployment_id, "Render deployment ID")
+    expected = _validate_expected_commit(expected_commit_sha)
+    payload = _get_json(
+        "https://api.render.com",
+        f"/v1/services/{urllib.parse.quote(service_id, safe='')}/deploys/{urllib.parse.quote(deployment_id, safe='')}",
+        {},
+        token,
+    )
+    if isinstance(payload, dict) and isinstance(payload.get("deploy"), dict):
+        payload = payload["deploy"]
+    if not isinstance(payload, dict):
+        raise ProviderAPIError("Render deployment response had an unexpected format.")
+    if payload.get("id") != deployment_id:
+        raise ProviderAPIError("Render API returned a different deployment ID.")
+    commit = payload.get("commit") if isinstance(payload.get("commit"), dict) else {}
+    actual_commit = commit.get("id")
+    if not isinstance(actual_commit, str) or actual_commit.lower() != expected:
+        raise ProviderAPIError("Render deployment commit does not match the recovery commit.")
+    status = payload.get("status")
+    if status != "live":
+        raise ProviderAPIError(f"Render deployment is not live; observed status={status!r}.")
+    return {
+        "provider": "render",
+        "deployment_id": deployment_id,
+        "service_id": service_id,
+        "status": "live",
+        "commit_sha": expected,
+        "verified": True,
+        "verified_by": "render_api",
+        "observed_at": datetime.now(UTC).isoformat(),
+    }
