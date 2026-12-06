@@ -17,7 +17,7 @@ from dev_workflow_agent.providers import (
     fetch_render_latest_deployment,
     fetch_vercel_failed_deployment,
 )
-from dev_workflow_agent.report import to_json, to_markdown
+from dev_workflow_agent.report import to_json, to_markdown\nfrom dev_workflow_agent.triage import build_triage, triage_to_markdown
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -135,7 +135,7 @@ def _format_provider_report(
 
     if output_format == "json":
         payload = json.loads(to_json(findings))
-        payload["deployment"] = {
+        payload["triage"] = triage\n        payload["deployment"] = {
             "provider": bundle.provider,
             "deployment_id": bundle.deployment_id,
             "status": bundle.status,
