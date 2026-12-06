@@ -132,6 +132,7 @@ def _format_provider_report(
     output_format: str,
     max_findings: int,
     github_context: GitHubCommitContext | None = None,
+    source_context: list[dict] | None = None,
 ) -> str:
     findings = analyze_deployment_text(bundle.log_text, max_findings=max_findings)
     triage = build_triage(
@@ -174,6 +175,8 @@ def _format_provider_report(
         report += _github_markdown(github_context)
     report += triage_to_markdown(triage)
     report += proposals_to_markdown(proposals)
+    if source_context is not None:
+        report += source_context_to_markdown(source_context)
     return report
 
 
@@ -257,8 +260,21 @@ def main() -> int:
             )
 
         github_context = _fetch_github_context(args, bundle)
+        source_context = None
+        if args.include_source_context:
+            if not args.github_repo or not github_context:
+                raise ValueError("--include-source-context requires --github-repo and a GitHub commit context.")
+            github_token = os.getenv("GITHUB_TOKEN")
+            findings = analyze_deployment_text(bundle.log_text, max_findings=args.max_findings)
+            triage = build_triage(findings, github_context.changed_files, github_context.workflow_runs)
+            candidate_paths = list(dict.fromkeys(
+                path for item in triage["ranked_findings"] for path in item["related_changed_files"]
+            ))
+            source_context = fetch_github_source_context(
+                github_token, github_context.repository, bundle.commit_sha, candidate_paths
+            )
         report = _format_provider_report(
-            bundle, args.format, args.max_findings, github_context
+            bundle, args.format, args.max_findings, github_context, source_context
         )
         _write_report(report, args.output)
         return 0
