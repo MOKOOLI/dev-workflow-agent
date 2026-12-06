@@ -1,0 +1,2 @@
+Vercel build
+The Edge Runtime does not support Node.js 'crypto' module.
