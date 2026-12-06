@@ -16,6 +16,11 @@ from dev_workflow_agent.github_context import (
     fetch_github_commit_context,
     verify_github_actions_run,
 )
+from dev_workflow_agent.passport_signing import (
+    generate_keypair,
+    sign_passport,
+    verify_passport_signature,
+)
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals, proposals_to_markdown
 from dev_workflow_agent.providers import (
@@ -26,11 +31,6 @@ from dev_workflow_agent.providers import (
     verify_vercel_deployment,
 )
 from dev_workflow_agent.recovery_passport import create_passport, verify_passport
-from dev_workflow_agent.passport_signing import (
-    generate_keypair,
-    sign_passport,
-    verify_passport_signature,
-)
 from dev_workflow_agent.report import to_json, to_markdown
 from dev_workflow_agent.source_context import (
     fetch_github_source_context,
