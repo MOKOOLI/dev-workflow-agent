@@ -72,3 +72,13 @@ def test_playbook_library_has_unique_ids_and_actionable_prompts():
     assert len(playbooks) >= 5
     assert all(len(item["prompt"]) > 100 for item in playbooks)
     assert all(item["title"] and item["category"] and item["description"] for item in playbooks)
+
+
+def test_plain_language_query_maps_common_developer_intents():
+    debugging = recommend_assistants("fix a broken build error")
+    assert debugging
+    assert any("matches intent: debugging" in reason for item in debugging for reason in item.reasons)
+    testing = recommend_assistants("write unit tests")
+    assert testing
+    assert any("matches intent: testing" in reason for item in testing for reason in item.reasons)
+    assert recommend_assistants("unrelated pineapple question") == []
