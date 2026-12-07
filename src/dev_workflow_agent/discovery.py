@@ -100,6 +100,30 @@ _TASK_ALIASES = {
     "learn": "learning", "search": "research",
 }
 _TOKEN_RE = re.compile(r"[a-z0-9+#.-]+")
+_QUERY_INTENTS = {
+    "debug": "debugging", "debugging": "debugging", "bug": "debugging",
+    "bugs": "debugging", "fix": "debugging", "error": "debugging",
+    "errors": "debugging", "failing": "debugging", "failure": "debugging",
+    "crash": "debugging", "broken": "debugging", "troubleshoot": "debugging",
+    "build": "code-generation", "implement": "code-generation",
+    "implementation": "code-generation", "create": "code-generation",
+    "generate": "code-generation", "write": "code-generation",
+    "scaffold": "code-generation", "coding": "code-generation",
+    "test": "testing", "tests": "testing", "testing": "testing",
+    "pytest": "testing", "unit": "testing", "integration": "testing",
+    "coverage": "testing", "review": "review", "audit": "review",
+    "inspect": "review", "feedback": "review", "architecture": "architecture",
+    "architect": "architecture", "refactor": "refactoring",
+    "refactoring": "refactoring", "cleanup": "refactoring",
+    "research": "research", "compare": "research", "comparison": "research",
+    "find": "research", "search": "research", "latest": "research",
+    "docs": "documentation", "document": "documentation",
+    "documentation": "documentation", "readme": "documentation",
+    "ui": "ui-generation", "frontend": "frontend", "interface": "ui-generation",
+    "component": "ui-generation", "prototype": "prototyping",
+    "learn": "learning", "explain": "learning", "explanation": "learning",
+    "understand": "learning", "tutorial": "learning",
+}
 
 
 def _normalise(value: str) -> str:
@@ -129,6 +153,7 @@ def recommend_assistants(
     language_value = _normalise(language or "")
     framework_value = _normalise(framework or "")
     query_tokens = _tokens(query)
+    query_intents = {_QUERY_INTENTS[token] for token in query_tokens if token in _QUERY_INTENTS}
     results: list[Recommendation] = []
 
     for assistant in catalog:
@@ -149,6 +174,10 @@ def recommend_assistants(
             " ".join(assistant.tasks), " ".join(assistant.languages),
             " ".join(assistant.frameworks), " ".join(assistant.strengths),
         )))
+        matched_intents = sorted(query_intents & assistant.tasks)
+        if matched_intents:
+            score += min(8, len(matched_intents) * 4)
+            reasons.extend(f"matches intent: {intent}" for intent in matched_intents)
         overlap = query_tokens & metadata
         if overlap:
             score += min(4, len(overlap))
