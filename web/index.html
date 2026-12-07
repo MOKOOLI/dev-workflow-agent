@@ -21,6 +21,7 @@
     </a>
     <nav aria-label="Main navigation">
       <a class="nav-active" href="#discover">Discover</a>
+      <a href="#playbooks">Playbooks</a>
       <a href="#how-it-works">How it works</a>
       <a href="https://github.com/MOKOOLI/dev-workflow-agent" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
     </nav>
@@ -75,6 +76,16 @@
       <div id="results" class="tool-grid" aria-live="polite"></div>
       <div id="empty-state" class="empty-state" hidden><span>⌕</span><h3>No exact match yet</h3><p>Try a broader task or remove one of the filters. We only show tools with a relevant catalog match.</p><button id="empty-reset" class="secondary-button" type="button">Clear all filters</button></div>
       <p class="catalog-note">Recommendations are metadata-based starting points, not endorsements or guaranteed rankings. Always verify current features, pricing, and terms on the provider’s official site.</p>
+    </section>
+
+    <section class="playbooks" id="playbooks" aria-labelledby="playbooks-title">
+      <div class="section-heading">
+        <div><div class="eyebrow muted">READY-TO-USE WORKFLOWS</div><h2 id="playbooks-title">Start with a better prompt.</h2></div>
+        <label class="playbook-search"><span class="sr-only">Search playbooks</span><input id="playbook-query" type="search" placeholder="Search playbooks…" maxlength="120"></label>
+      </div>
+      <p class="playbook-intro">Practical, reusable briefs for common engineering tasks. Copy one, add your own context, and use it in the assistant you choose.</p>
+      <div id="playbook-grid" class="playbook-grid" aria-live="polite"></div>
+      <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
     </section>
 
     <section class="how" id="how-it-works">
