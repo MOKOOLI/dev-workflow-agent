@@ -66,6 +66,10 @@ def test_web_catalog_stays_in_sync_with_python_discovery_catalog():
         assert web_item["description"] == assistant.description
         assert web_item["access"] == assistant.access
         assert web_item["pricing"] == assistant.pricing
+        assert web_item["category"]
+        assert web_item["best_for"]
+        assert web_item["limitations"]
+        assert web_item["privacy"]
 
 
 def test_playbook_library_has_unique_ids_and_actionable_prompts():
