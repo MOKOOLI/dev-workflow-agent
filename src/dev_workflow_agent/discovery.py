@@ -405,7 +405,7 @@ _QUERY_INTENTS = {
     "terminal": "code-generation", "cli": "code-generation", "ide": "code-generation",
     "editor": "code-generation", "agent": "code-generation", "cloud": "code-generation",
     "pull": "review", "request": "review", "pr": "review", "security": "review",
-    "prototype": "prototyping", "website": "ui-generation", "app": "prototyping",
+    "website": "ui-generation", "app": "prototyping",
     "privacy": "research", "local": "code-generation", "opensource": "code-generation",
 }
 
