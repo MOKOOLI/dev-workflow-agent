@@ -10,6 +10,7 @@ def test_debugging_typescript_nextjs_ranks_coding_assistants():
         task="debugging",
         language="typescript",
         framework="nextjs",
+        limit=10,
     )
     assert results
     assert results[0].score >= results[-1].score
