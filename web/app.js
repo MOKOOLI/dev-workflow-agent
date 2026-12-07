@@ -56,7 +56,7 @@
     if (framework && !tool.frameworks.includes(framework)) return false;
     const queryTokens = [...new Set(tokenise(query))];
     if (queryTokens.length) {
-      const metadata = new Set(tokenise([tool.name,tool.provider,tool.description,...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" ")));
+      const metadata = new Set(tokenise([tool.name,tool.provider,tool.description,tool.category,...(tool.best_for||[]),...(tool.interfaces||[]),...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" ")));
       const intentMatches = queryTokens.some(token => queryIntents[token] && tool.tasks.includes(queryIntents[token]));
       if (!intentMatches && !queryTokens.some(token => metadata.has(token))) return false;
     }
@@ -68,7 +68,7 @@
     const reasons = match.reasons.length ? '<p class="match-reasons">'+match.reasons.map(escapeHtml).join(" · ")+'</p>' : '<p class="match-reasons">Catalog entry · explore official details</p>';
     const saved = state.saved.has(tool.id);
     const checked = state.compare.has(tool.id);
-    return '<article class="tool-card"><div class="card-top"><div class="provider-mark" aria-hidden="true">'+initial+'</div><div class="card-actions"><button class="icon-button '+(saved?'active':'')+'" data-save="'+escapeHtml(tool.id)+'" aria-label="'+(saved?'Remove from saved':'Save')+' '+escapeHtml(tool.name)+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></div></div><h3>'+escapeHtml(tool.name)+'</h3><div class="provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+'</div><p class="tool-description">'+escapeHtml(tool.description)+'</p><div class="tag-row">'+tags+'</div>'+reasons+'<div class="card-bottom"><button class="details-link" type="button" data-details="${escapeHtml(tool.id)}">View profile ↗</button><label class="compare-check"><input type="checkbox" data-compare="'+escapeHtml(tool.id)+'" '+(checked?'checked':'')+'> Compare</label><a class="official-link" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a></div></article>';
+    return '<article class="tool-card"><div class="card-top"><div class="provider-mark" aria-hidden="true">'+initial+'</div><div class="card-actions"><button class="icon-button '+(saved?'active':'')+'" data-save="'+escapeHtml(tool.id)+'" aria-label="'+(saved?'Remove from saved':'Save')+' '+escapeHtml(tool.name)+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></div></div><h3>'+escapeHtml(tool.name)+'</h3><div class="provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+'</div><p class="tool-description">'+escapeHtml(tool.description)+'</p><div class="tag-row">'+tags+'</div>'+reasons+'<div class="card-bottom"><button class="details-link" type="button" data-details="'+escapeHtml(tool.id)+'">View profile ↗</button><label class="compare-check"><input type="checkbox" data-compare="'+escapeHtml(tool.id)+'" '+(checked?'checked':'')+'> Compare</label><a class="official-link" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a></div></article>';
   };
   const showToolDetails = (id) => {
     const tool = state.catalog.find(item => item.id === id);
@@ -179,6 +179,9 @@
   fetch("catalog.json").then(response=>{if(!response.ok)throw new Error("Catalog request failed");return response.json();}).then(data=>{
     if(!Array.isArray(data))throw new Error("Catalog format is invalid");
     state.catalog=data.filter(item=>item&&typeof item.id==="string"&&typeof item.name==="string"&&typeof item.url==="string"&&/^https:\/\//.test(item.url));
+    const categorySelect=$("#category");
+    const categories=[...new Set(state.catalog.map(item=>item.category).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+    categorySelect.innerHTML='<option value="">Any category</option>'+categories.map(category=>'<option value="'+escapeHtml(category)+'">'+escapeHtml(category)+'</option>').join("");
     render();
   }).catch(()=>{
     $("#results-summary").textContent="The directory data could not be loaded.";
