@@ -16,17 +16,17 @@ The existing CI/deployment diagnostics engine remains a differentiated capabilit
 
 ## Release sequence
 
-### Phase 1 — discovery foundation (current)
+### Phase 1 — discovery foundation (implemented)
 
 - Curated, provider-agnostic assistant catalog with official links.
 - Deterministic, explainable metadata ranking; no model API call required.
 - Explicit access and pricing labels; never imply that DevPilot includes another provider's subscription.
 - Keep CI/deployment analyzer, local failure memory, and MCP tools intact.
 
-### Phase 2 — web product
+### Phase 2 — web product (first static release implemented)
 
-- Search-first interface with task, language, framework, and tool filters.
-- Assistant detail pages with strengths, limitations, official links, last-reviewed date, and community feedback.
+- Search-first interface with task, language, framework, and category filters.\n- Deterministic recommendations now use best-fit scenarios, tool categories, and interfaces in addition to tasks, languages, and frameworks.
+- 30 curated tool profiles with strengths, best-fit scenarios, limitations, interfaces, privacy notes, model-control notes, official links, and review date.\n- Responsive profile dialogs and category filtering.\n- Community feedback and ongoing human verification remain future work.
 - Reusable task playbooks (debugging, code review, tests, architecture, UI generation).
 - User accounts and saved collections only after the anonymous discovery experience works.
 
@@ -64,4 +64,4 @@ Do not launch a paid AI execution quota until authentication, metering, provider
 
 ## First implementation boundary
 
-The Python discovery module provides an offline, deterministic catalog and ranking function. It makes no network requests and does not invoke an LLM. This is intentionally a safe foundation for a web API and UI to consume later.
+The Python discovery module and static web catalog now share 30 entries and the full editorial profile schema. Ranking is offline, deterministic, and explainable; it makes no network requests and does not invoke an LLM. Automated parity tests prevent the MCP and web catalog from silently drifting apart.
