@@ -26,7 +26,7 @@ The saved list stays in the current browser profile. It is not synced to an acco
 
 ## Catalog ownership and limitations
 
-`web/catalog.json` is a static presentation copy of the Python discovery catalog. Keep the IDs, official URLs, supported tasks, languages, frameworks, and provider descriptions aligned when editing either catalog. The UI filters and ranks only the metadata it receives; it does not call an LLM, crawl providers, verify live prices, or claim objective quality rankings. Pricing labels are broad catalog descriptors and must be rechecked against official provider pages.
+`web/catalog.json` is a static presentation copy of the Python discovery catalog. Keep IDs, official URLs, supported tasks, languages, frameworks, provider descriptions, access labels, and pricing labels aligned when editing either catalog. Detail-page metadata currently lives in the web catalog. The UI filters and ranks only the metadata it receives; it does not call an LLM, crawl providers, verify live prices, or claim objective quality rankings. The initial directory contains 30 entries with editorial detail fields (best-fit scenarios, limitations, interfaces, privacy notes, model control, and review date). These are discovery notes, not independent product certifications; users should verify current capabilities and terms on provider sites. Pricing labels are broad catalog descriptors and must be rechecked against official provider pages.
 
 ## Static hosting
 
