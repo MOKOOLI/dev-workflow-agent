@@ -31,6 +31,7 @@ def test_research_prefers_research_tools():
 def test_catalog_is_link_first_and_has_unique_ids():
     ids = [item.id for item in DEFAULT_CATALOG]
     assert len(ids) == len(set(ids))
+    assert len(ids) == 30
     assert all(item.url.startswith("https://") for item in DEFAULT_CATALOG)
 
 
@@ -61,6 +62,10 @@ def test_web_catalog_stays_in_sync_with_python_discovery_catalog():
         assert set(web_item["languages"]) == assistant.languages
         assert set(web_item["frameworks"]) == assistant.frameworks
         assert web_item["strengths"] == list(assistant.strengths)
+        assert web_item["provider"] == assistant.provider
+        assert web_item["description"] == assistant.description
+        assert web_item["access"] == assistant.access
+        assert web_item["pricing"] == assistant.pricing
 
 
 def test_playbook_library_has_unique_ids_and_actionable_prompts():
@@ -82,3 +87,17 @@ def test_plain_language_query_maps_common_developer_intents():
     assert testing
     assert any("matches intent: testing" in reason for item in testing for reason in item.reasons)
     assert recommend_assistants("unrelated pineapple question") == []
+
+
+def test_catalog_has_complete_detail_metadata_and_official_https_urls():
+    catalog = json.loads(
+        (Path(__file__).parents[1] / "web" / "catalog.json").read_text(encoding="utf-8")
+    )
+    required = {"category", "best_for", "limitations", "interfaces", "privacy", "model_control", "open_source", "last_reviewed"}
+    assert len(catalog) == 30
+    for item in catalog:
+        assert required <= item.keys()
+        assert item["url"].startswith("https://")
+        assert item["best_for"] and item["limitations"] and item["interfaces"]
+        assert item["privacy"] and item["model_control"]
+        assert item["last_reviewed"] == "2026-12-07"
