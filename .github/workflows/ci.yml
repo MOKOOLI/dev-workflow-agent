@@ -44,3 +44,4 @@ jobs:
         run: node --check web/app.js
       - name: Validate catalog JSON
         run: python -m json.tool web/catalog.json > /dev/null
+          python -m json.tool web/playbooks.json > /dev/null
