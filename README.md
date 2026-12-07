@@ -207,4 +207,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## DevPilot web discovery
 
-The repository also includes a lightweight static discovery experience in [web/](web/). Run it locally with `python -m http.server 8000 --directory web` and open `http://localhost:8000`. It supports metadata search, workflow/language/framework filters, browser-local saved tools, side-by-side comparison, and a searchable library of reusable engineering prompts. It makes no model API calls and stores no user profile on a server. See [the web app guide](docs/DEVPILOT_WEB_APP.md).
+The repository also includes a lightweight static discovery experience in [web/](web/). Run it locally with `python -m http.server 8000 --directory web` and open `http://localhost:8000`. It supports metadata search, workflow/language/framework filters, browser-local saved tools, side-by-side comparison, 30 curated tool profiles with limitations and privacy notes, and a searchable library of reusable engineering prompts. It makes no model API calls and stores no user profile on a server. See [the web app guide](docs/DEVPILOT_WEB_APP.md).
