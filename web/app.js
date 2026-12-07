@@ -3,6 +3,15 @@
   const $ = (selector) => document.querySelector(selector);
   const state = { catalog: [], playbooks: [], saved: new Set(), compare: new Set(), savedOnly: false };
   const storageKey = "devpilot:saved:v1";
+  const queryIntents = {
+    debug:"debugging",debugging:"debugging",bug:"debugging",bugs:"debugging",fix:"debugging",error:"debugging",errors:"debugging",failing:"debugging",failure:"debugging",crash:"debugging",broken:"debugging",troubleshoot:"debugging",
+    build:"code-generation",implement:"code-generation",implementation:"code-generation",create:"code-generation",generate:"code-generation",write:"code-generation",scaffold:"code-generation",coding:"code-generation",
+    test:"testing",tests:"testing",testing:"testing",pytest:"testing",unit:"testing",integration:"testing",coverage:"testing",
+    review:"review",audit:"review",inspect:"review",feedback:"review",architecture:"architecture",architect:"architecture",
+    refactor:"refactoring",refactoring:"refactoring",cleanup:"refactoring",research:"research",compare:"research",comparison:"research",find:"research",search:"research",latest:"research",
+    docs:"documentation",document:"documentation",documentation:"documentation",readme:"documentation",ui:"ui-generation",frontend:"frontend",interface:"ui-generation",component:"ui-generation",prototype:"prototyping",
+    learn:"learning",explain:"learning",explanation:"learning",understand:"learning",tutorial:"learning"
+  };
   const taskLabels = {
     debugging:"Debugging",architecture:"Architecture", "code-generation":"Code generation",
     review:"Code review",learning:"Learning",testing:"Testing",refactoring:"Refactoring",
@@ -28,7 +37,10 @@
     if (language && tool.languages.includes(language)) { points += 3; reasons.push("Supports " + language); }
     if (framework && tool.frameworks.includes(framework)) { points += 3; reasons.push("Relevant to " + framework); }
     const haystack = tokenise([tool.name,tool.provider,tool.description,...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" "));
-    const overlap = [...new Set(tokenise(query).filter(token => haystack.includes(token)))];
+    const queryTokens = [...new Set(tokenise(query))];
+    const intents = [...new Set(queryTokens.map(token => queryIntents[token]).filter(Boolean))].filter(intent => tool.tasks.includes(intent));
+    if (intents.length) { points += Math.min(8, intents.length * 4); reasons.push(...intents.map(intent => "Matches intent: " + (taskLabels[intent] || intent))); }
+    const overlap = [...new Set(queryTokens.filter(token => haystack.includes(token)))];
     if (overlap.length) { points += Math.min(4, overlap.length); reasons.push("Query match: " + overlap.slice(0,4).join(", ")); }
     return { points, reasons };
   };
@@ -41,7 +53,8 @@
     const queryTokens = [...new Set(tokenise(query))];
     if (queryTokens.length) {
       const metadata = new Set(tokenise([tool.name,tool.provider,tool.description,...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" ")));
-      if (!queryTokens.some(token => metadata.has(token))) return false;
+      const intentMatches = queryTokens.some(token => queryIntents[token] && tool.tasks.includes(queryIntents[token]));
+      if (!intentMatches && !queryTokens.some(token => metadata.has(token))) return false;
     }
     return true;
   };
