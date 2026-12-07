@@ -20,6 +20,7 @@ Open [http://localhost:8000](http://localhost:8000).
 - Save tools in browser-local storage.
 - Compare up to three tools in a shortlist dialog.
 - Open official provider destinations in a new tab.
+- Browse reusable engineering playbooks and copy prompts to the clipboard.
 
 The saved list stays in the current browser profile. It is not synced to an account or sent to a server. If local storage is unavailable, the rest of the app remains usable.
 
@@ -30,3 +31,7 @@ The saved list stays in the current browser profile. It is not synced to an acco
 ## Static hosting
 
 The directory can be published from the repository's `web/` folder using a static host. No secrets or environment variables are required. A production rollout should add automated catalog parity checks, accessibility checks, and a scheduled human review process for provider URLs and plan changes before being advertised as a live directory.
+
+## Prompt library
+
+The initial playbook set covers CI investigation, Next.js/TypeScript build failures, pull-request review, regression test planning, architecture decisions, and technical research. Prompts are static templates; users provide their own context and run them in the provider they choose. DevPilot does not transmit prompt content or execute these workflows on a model.
