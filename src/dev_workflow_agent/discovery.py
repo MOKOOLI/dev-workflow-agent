@@ -1,8 +1,4 @@
-"""Provider-agnostic discovery and ranking for developer AI assistants.
-
-The catalog is intentionally link-first: recommendations do not call paid model APIs.
-That keeps discovery useful without creating per-request inference costs.
-"""
+"""Provider-agnostic discovery and ranking for developer AI assistants."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -13,7 +9,6 @@ from typing import Iterable
 @dataclass(frozen=True, slots=True)
 class Assistant:
     """A discoverable developer assistant or coding workspace."""
-
     id: str
     name: str
     provider: str
@@ -108,7 +103,8 @@ _TOKEN_RE = re.compile(r"[a-z0-9+#.-]+")
 
 
 def _normalise(value: str) -> str:
-    return value.strip().lower().replace(".js", "js").replace("-", "")
+    """Normalise case and common JS suffixes without changing task separators."""
+    return value.strip().lower().replace(".js", "js")
 
 
 def _tokens(value: str) -> set[str]:
