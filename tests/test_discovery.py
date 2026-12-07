@@ -61,3 +61,14 @@ def test_web_catalog_stays_in_sync_with_python_discovery_catalog():
         assert set(web_item["languages"]) == assistant.languages
         assert set(web_item["frameworks"]) == assistant.frameworks
         assert web_item["strengths"] == list(assistant.strengths)
+
+
+def test_playbook_library_has_unique_ids_and_actionable_prompts():
+    playbooks = json.loads(
+        (Path(__file__).parents[1] / "web" / "playbooks.json").read_text(encoding="utf-8")
+    )
+    ids = [item["id"] for item in playbooks]
+    assert len(ids) == len(set(ids))
+    assert len(playbooks) >= 5
+    assert all(len(item["prompt"]) > 100 for item in playbooks)
+    assert all(item["title"] and item["category"] and item["description"] for item in playbooks)
