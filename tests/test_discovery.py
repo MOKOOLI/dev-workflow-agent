@@ -112,3 +112,13 @@ def test_catalog_has_complete_detail_metadata_and_official_https_urls():
         assert item["best_for"] and item["limitations"] and item["interfaces"]
         assert item["privacy"] and item["model_control"]
         assert item["last_reviewed"] == "2026-12-07"
+
+
+def test_profile_metadata_improves_surface_and_workflow_discovery():
+    terminal = recommend_assistants("terminal coding agent")
+    assert terminal
+    assert any(item.assistant.id in {"claude-code", "aider", "opencode"} for item in terminal)
+    reviews = recommend_assistants("pull request review")
+    assert reviews
+    assert any(item.assistant.id in {"coderabbit", "greptile", "qodo"} for item in reviews)
+    assert all(item.reasons for item in terminal + reviews)
