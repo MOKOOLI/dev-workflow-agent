@@ -203,3 +203,8 @@ Use least-privilege read-only tokens. Credentials are read from environment vari
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## DevPilot web discovery
+
+The repository also includes a lightweight static discovery experience in [web/](web/). Run it locally with `python -m http.server 8000 --directory web` and open `http://localhost:8000`. It supports metadata search, workflow/language/framework filters, browser-local saved tools, and side-by-side comparison. It makes no model API calls and stores no user profile on a server. See [the web app guide](docs/DEVPILOT_WEB_APP.md).
