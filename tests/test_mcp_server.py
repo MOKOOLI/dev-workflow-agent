@@ -17,6 +17,7 @@ def test_mcp_server_exposes_ci_deployment_and_patch_tools():
                 "validate_patch_proposal",
                 "lookup_failure_memory",
                 "record_failure_outcome",
+                "recommend_developer_ai",
             }
 
     asyncio.run(scenario())
@@ -162,5 +163,44 @@ def test_mcp_failure_memory_records_and_finds_cross_provider_outcomes(tmp_path, 
                 ]
                 == 1
             )
+
+    asyncio.run(scenario())
+
+ 
+def test_mcp_discovery_tool_returns_explainable_recommendations_without_api_calls():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            result = await client.call_tool(
+                "recommend_developer_ai",
+                {
+                    "query": "fix a build error",
+                    "task": "debugging",
+                    "language": "typescript",
+                    "framework": "nextjs",
+                    "limit": 4,
+                },
+            )
+            payload = result.structured_content
+            assert payload["count"] > 0
+            assert payload["method"] == "local_metadata_matching"
+            assert payload["uses_external_api"] is False
+            assert payload["provider_subscription_included"] is False
+            assert all(item["url"].startswith("https://") for item in payload["recommendations"])
+            assert all(item["reasons"] for item in payload["recommendations"])
+
+    asyncio.run(scenario())
+
+
+def test_mcp_discovery_tool_rejects_excessive_query_and_limit():
+    async def scenario():
+        async with Client(server, raise_exceptions=True) as client:
+            too_long = await client.call_tool(
+                "recommend_developer_ai", {"query": "x" * 2001}
+            )
+            bad_limit = await client.call_tool(
+                "recommend_developer_ai", {"task": "debugging", "limit": 11}
+            )
+            assert too_long.is_error is True
+            assert bad_limit.is_error is True
 
     asyncio.run(scenario())
