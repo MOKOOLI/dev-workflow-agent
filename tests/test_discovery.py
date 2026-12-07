@@ -69,6 +69,13 @@ def test_web_catalog_stays_in_sync_with_python_discovery_catalog():
         assert web_item["category"]
         assert web_item["best_for"]
         assert web_item["limitations"]
+        assert web_item["category"] == assistant.category
+        assert web_item["best_for"] == list(assistant.best_for)
+        assert web_item["limitations"] == list(assistant.limitations)
+        assert web_item["interfaces"] == list(assistant.interfaces)
+        assert web_item["privacy"] == assistant.privacy
+        assert web_item["model_control"] == assistant.model_control
+        assert web_item["open_source"] == assistant.open_source
         assert web_item["privacy"]
 
 
