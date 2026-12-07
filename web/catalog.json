@@ -1,0 +1,295 @@
+[
+  {
+    "id": "chatgpt",
+    "name": "ChatGPT",
+    "provider": "OpenAI",
+    "description": "General-purpose coding partner for explanation, debugging, design, and code review.",
+    "url": "https://chatgpt.com/",
+    "tasks": [
+      "debugging",
+      "architecture",
+      "code-generation",
+      "review",
+      "learning",
+      "testing"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java",
+      "sql"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "broad reasoning",
+      "debugging",
+      "architecture",
+      "explanations"
+    ],
+    "access": "web",
+    "pricing": "freemium",
+    "notes": "Choose the model and tools available in your own ChatGPT plan."
+  },
+  {
+    "id": "claude",
+    "name": "Claude",
+    "provider": "Anthropic",
+    "description": "Strong option for long-context code analysis, refactoring plans, and careful reviews.",
+    "url": "https://claude.ai/",
+    "tasks": [
+      "debugging",
+      "architecture",
+      "code-generation",
+      "review",
+      "refactoring",
+      "learning"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "long-context analysis",
+      "refactoring",
+      "code review"
+    ],
+    "access": "web",
+    "pricing": "freemium",
+    "notes": ""
+  },
+  {
+    "id": "github-copilot",
+    "name": "GitHub Copilot",
+    "provider": "GitHub",
+    "description": "AI assistance integrated into supported IDEs and GitHub developer workflows.",
+    "url": "https://github.com/features/copilot",
+    "tasks": [
+      "code-generation",
+      "completion",
+      "testing",
+      "review",
+      "debugging"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java",
+      "csharp",
+      "sql"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "IDE integration",
+      "inline completion",
+      "repository workflows"
+    ],
+    "access": "IDE / web",
+    "pricing": "freemium",
+    "notes": "Availability and features vary by plan and supported editor."
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "provider": "Cursor",
+    "description": "AI-first code editor for multi-file changes and repository-aware coding sessions.",
+    "url": "https://www.cursor.com/",
+    "tasks": [
+      "code-generation",
+      "refactoring",
+      "debugging",
+      "testing",
+      "architecture"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "multi-file editing",
+      "codebase context",
+      "agentic coding"
+    ],
+    "access": "Desktop app",
+    "pricing": "freemium",
+    "notes": ""
+  },
+  {
+    "id": "gemini",
+    "name": "Gemini",
+    "provider": "Google",
+    "description": "General AI assistant for coding help, explanations, and multimodal technical questions.",
+    "url": "https://gemini.google.com/",
+    "tasks": [
+      "debugging",
+      "code-generation",
+      "architecture",
+      "learning",
+      "review"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "java",
+      "go",
+      "sql"
+    ],
+    "frameworks": [
+      "react",
+      "nextjs",
+      "node",
+      "django"
+    ],
+    "strengths": [
+      "general reasoning",
+      "learning",
+      "multimodal input"
+    ],
+    "access": "web",
+    "pricing": "freemium",
+    "notes": ""
+  },
+  {
+    "id": "perplexity",
+    "name": "Perplexity",
+    "provider": "Perplexity",
+    "description": "Research-oriented assistant useful for finding current documentation and comparing technical options.",
+    "url": "https://www.perplexity.ai/",
+    "tasks": [
+      "research",
+      "documentation",
+      "architecture",
+      "learning"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java",
+      "sql"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "web research",
+      "source discovery",
+      "technical comparisons"
+    ],
+    "access": "web",
+    "pricing": "freemium",
+    "notes": ""
+  },
+  {
+    "id": "v0",
+    "name": "v0",
+    "provider": "Vercel",
+    "description": "Prompt-driven UI and frontend generation for web application interfaces.",
+    "url": "https://v0.app/",
+    "tasks": [
+      "ui-generation",
+      "frontend",
+      "code-generation",
+      "prototyping"
+    ],
+    "languages": [
+      "javascript",
+      "typescript"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react"
+    ],
+    "strengths": [
+      "UI generation",
+      "frontend prototyping",
+      "React components"
+    ],
+    "access": "web",
+    "pricing": "freemium",
+    "notes": ""
+  },
+  {
+    "id": "stackoverflow",
+    "name": "Stack Overflow",
+    "provider": "Stack Overflow",
+    "description": "Developer Q&A knowledge base for finding established solutions and edge cases.",
+    "url": "https://stackoverflow.com/",
+    "tasks": [
+      "debugging",
+      "research",
+      "learning"
+    ],
+    "languages": [
+      "python",
+      "javascript",
+      "typescript",
+      "go",
+      "rust",
+      "java",
+      "sql",
+      "csharp"
+    ],
+    "frameworks": [
+      "nextjs",
+      "react",
+      "fastapi",
+      "django",
+      "node"
+    ],
+    "strengths": [
+      "community answers",
+      "real-world edge cases",
+      "technical references"
+    ],
+    "access": "community",
+    "pricing": "free",
+    "notes": ""
+  }
+]
