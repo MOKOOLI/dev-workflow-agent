@@ -15,6 +15,18 @@ The server uses the official MCP Python SDK 2.x and the standard input/output tr
 
 ## Available tools
 
+### recommend_developer_ai
+
+Input:
+- `query`: optional natural-language task description, maximum 2,000 characters
+- `task`: optional task category such as debugging, code-generation, testing, architecture, research, or UI generation
+- `language`: optional programming language
+- `framework`: optional framework or runtime
+- `limit`: optional result count from 1 to 10
+
+Returns ranked assistants, official provider URLs, transparent match reasons, and catalog metadata. Matching runs locally without a model or network API call. It does not include third-party subscriptions or imply endorsement.
+
+
 ### analyze_ci_log
 
 Input:

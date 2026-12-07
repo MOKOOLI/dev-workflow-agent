@@ -1,0 +1,75 @@
+[
+  {
+    "id": "ci-failure-investigation",
+    "title": "Investigate a CI failure",
+    "category": "Debugging",
+    "description": "Turn a failing workflow log into an evidence-backed, minimal investigation plan.",
+    "tools": [
+      "ChatGPT",
+      "Claude",
+      "GitHub Copilot"
+    ],
+    "prompt": "Act as a senior software reliability engineer. Investigate this CI failure without guessing.\n\nContext:\n- Repository / stack: [describe]\n- Workflow and failing job: [name]\n- Relevant log excerpt with surrounding lines: [paste sanitized excerpt]\n- Recent change: [commit or summary]\n\nPlease:\n1. Separate directly observed facts from hypotheses.\n2. Identify the earliest meaningful failure, not just downstream errors.\n3. Quote the exact log lines supporting each finding.\n4. Rank the most likely causes and explain why.\n5. Propose the smallest safe diagnostic step before suggesting a code change.\n6. If code changes are justified, show a minimal patch and tests.\n7. State what evidence would confirm or reject each hypothesis.\n\nDo not claim you ran tests or accessed the repository unless you actually did. Do not ask me to paste secrets, tokens, or private credentials."
+  },
+  {
+    "id": "nextjs-typescript-build",
+    "title": "Fix a Next.js / TypeScript build",
+    "category": "Build & TypeScript",
+    "description": "Trace a production build error to its source and request only the files needed to verify it.",
+    "tools": [
+      "ChatGPT",
+      "Claude",
+      "Cursor",
+      "v0"
+    ],
+    "prompt": "Act as a staff-level Next.js and TypeScript engineer. Help me diagnose this production build failure.\n\nEnvironment:\n- Next.js version: [version]\n- TypeScript version: [version]\n- Runtime / deployment platform: [platform]\n- Build command: [command]\n- Exact compiler output: [paste full relevant error with file and line]\n- Relevant source file(s): [paste only the implicated code]\n\nWork in this order:\n1. Identify the first actionable compiler error and distinguish it from cascading errors.\n2. Explain the TypeScript rule or framework behavior involved.\n3. Check types, nullability, async boundaries, server/client component boundaries, and API compatibility where relevant.\n4. Suggest the smallest correct change; avoid broad casts, any, suppression comments, or unrelated refactors.\n5. Provide a regression test or type-level check.\n6. Give exact commands to validate locally and in CI.\n\nIf a required file or version is missing, ask for that specific evidence rather than inventing it."
+  },
+  {
+    "id": "pull-request-review",
+    "title": "Review a pull request",
+    "category": "Code quality",
+    "description": "Prioritize actionable correctness, security, regression, and maintainability findings.",
+    "tools": [
+      "Claude",
+      "ChatGPT",
+      "GitHub Copilot"
+    ],
+    "prompt": "Review the following pull request as a careful senior engineer. Focus on bugs and risks, not style preferences.\n\nChange summary: [summary]\nDiff:\n[paste sanitized diff]\nRelevant contracts / tests:\n[paste interfaces, invariants, or test results]\n\nReview requirements:\n- Report only actionable findings introduced by this change.\n- For every finding, include severity, exact file/line, concrete failure scenario, and a suggested correction.\n- Check edge cases, error handling, authz/authn, input validation, data integrity, concurrency, performance, and backwards compatibility where applicable.\n- Identify missing tests for the highest-risk paths.\n- Do not infer behavior from files you have not seen; label uncertainty explicitly.\n- Finish with a concise merge recommendation and the evidence still needed.\n\nNever reproduce secrets from the diff. Do not claim that code was executed unless test output is provided."
+  },
+  {
+    "id": "test-strategy",
+    "title": "Design a regression test plan",
+    "category": "Testing",
+    "description": "Build a risk-based test matrix before implementation or release.",
+    "tools": [
+      "ChatGPT",
+      "Claude",
+      "GitHub Copilot"
+    ],
+    "prompt": "Act as a test architect. Design a risk-based regression plan for this feature.\n\nFeature and acceptance criteria:\n[paste]\nArchitecture / interfaces:\n[paste]\nKnown failure modes:\n[paste]\nSupported runtimes and platforms:\n[paste]\n\nProduce:\n1. A compact risk matrix (risk, impact, likelihood, detection method).\n2. Unit, integration, contract, end-to-end, and security tests where justified.\n3. Positive, negative, boundary, malformed-input, and permission cases.\n4. Deterministic fixtures and mocks; identify tests that must not call live services.\n5. Exact assertions, not vague test descriptions.\n6. CI placement and any required matrix dimensions.\n7. A prioritized minimum suite for the first release and a broader follow-up suite.\n\nDo not invent existing test coverage. Mark assumptions and missing acceptance criteria."
+  },
+  {
+    "id": "architecture-decision",
+    "title": "Compare architecture options",
+    "category": "Architecture",
+    "description": "Create a decision record with explicit constraints, trade-offs, and migration cost.",
+    "tools": [
+      "ChatGPT",
+      "Claude",
+      "Perplexity"
+    ],
+    "prompt": "Act as a principal software architect. Help choose an architecture for this system using explicit trade-offs.\n\nProduct outcome: [what users need]\nCurrent architecture: [components and data flow]\nConstraints: [budget, team skills, scale, compliance, hosting]\nExpected usage: [traffic, jobs, data volume]\nNon-goals: [what must remain out of scope]\n\nDeliver:\n1. Restate constraints and separate hard requirements from preferences.\n2. Compare at least three viable options, including the simplest one.\n3. Evaluate reliability, security, privacy, operational burden, cost drivers, lock-in, and scaling limits.\n4. Identify failure modes and the operational work each option creates.\n5. Recommend one option with a clear rationale and explain when it would stop being appropriate.\n6. Write a short Architecture Decision Record (context, decision, alternatives, consequences).\n7. Give a staged migration path with rollback points.\n\nAvoid fashionable complexity. Flag any claim that needs current vendor documentation or a measured benchmark."
+  },
+  {
+    "id": "technical-research",
+    "title": "Research a technical choice",
+    "category": "Research",
+    "description": "Compare libraries, APIs, and platform capabilities with source quality and freshness checks.",
+    "tools": [
+      "Perplexity",
+      "ChatGPT",
+      "Gemini"
+    ],
+    "prompt": "Act as a technical research analyst. Research this engineering question and make the evidence auditable.\n\nQuestion: [specific decision or unknown]\nCurrent stack and constraints: [versions, hosting, budget, security]\nCandidate options: [if known]\n\nResearch protocol:\n1. Prefer official documentation, release notes, standards, and maintainer statements.\n2. Record source URLs, publication or update dates, and the exact claim each source supports.\n3. Separate verified facts, vendor claims, community reports, and your own inference.\n4. Check version compatibility, deprecations, licensing, security advisories, limits, and migration requirements.\n5. Compare options against my constraints in a decision table.\n6. Identify unanswered questions and a small proof-of-concept that could resolve them.\n7. End with a recommendation only if the evidence supports one.\n\nDo not invent citations, versions, benchmarks, pricing, or feature availability. If a source cannot be verified, say so."
+  }
+]

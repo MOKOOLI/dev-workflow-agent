@@ -31,3 +31,18 @@ jobs:
         run: ruff check .
       - name: Tests
         run: pytest --cov=dev_workflow_agent --cov-report=term-missing
+
+  web-validation:
+    name: Web asset validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JavaScript syntax
+        run: node --check web/app.js
+      - name: Validate JSON assets
+        run: |
+          python -m json.tool web/catalog.json > /dev/null
+          python -m json.tool web/playbooks.json > /dev/null

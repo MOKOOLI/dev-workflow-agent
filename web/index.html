@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a111b">
+  <meta name="description" content="Find the right AI assistant for your next developer task. Compare tools by workflow, language, and framework with transparent recommendations.">
+  <title>DevPilot — Find your next developer AI</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230d2530'/%3E%3Cpath d='M18 18h15a14 14 0 0 1 0 28H18z' fill='none' stroke='%235de0ce' stroke-width='5'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="DevPilot home">
+      <span class="brand-mark">D<span>·</span></span>
+      <span>devpilot</span>
+      <span class="brand-beta">BETA</span>
+    </a>
+    <nav aria-label="Main navigation">
+      <a class="nav-active" href="#discover">Discover</a>
+      <a href="#playbooks">Playbooks</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="https://github.com/MOKOOLI/dev-workflow-agent" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+    <a class="top-cta" href="#discover">Find a tool <span>↗</span></a>
+  </header>
+
+  <main>
+    <section class="hero" id="discover">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="pulse"></span> THE DEVELOPER AI DISCOVERY ENGINE</div>
+        <h1>Less searching.<br><span>More building.</span></h1>
+        <p class="hero-lede">Find the right AI assistant for the work in front of you — from debugging a stubborn build to shaping your next architecture.</p>
+        <div class="hero-proof">
+          <span><i>✓</i> Transparent matches</span>
+          <span><i>✓</i> No model API calls</span>
+          <span><i>✓</i> Official destinations</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-label="Abstract DevPilot workflow illustration">
+        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
+        <div class="core"><span class="core-glyph">D<span>·</span></span><small>YOUR NEXT<br>MOVE</small></div>
+        <div class="orbit-node node-top"><b>01</b><span>Understand</span></div>
+        <div class="orbit-node node-right"><b>02</b><span>Discover</span></div>
+        <div class="orbit-node node-bottom"><b>03</b><span>Build</span></div>
+        <div class="orbit-node node-left"><b>04</b><span>Ship</span></div>
+      </div>
+    </section>
+
+    <section class="discovery" aria-labelledby="discovery-title">
+      <div class="section-heading">
+        <div><div class="eyebrow muted">THE TOOL DIRECTORY</div><h2 id="discovery-title">What are you working on?</h2></div>
+        <div class="catalog-count"><strong id="catalog-count">—</strong><span>curated tools</span></div>
+      </div>
+      <div class="search-panel">
+        <label class="search-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="query" type="search" maxlength="2000" placeholder="Describe the task, error, or outcome you need…" autocomplete="off">
+          <kbd>↵</kbd>
+        </label>
+        <div class="filters">
+          <label><span>CATEGORY</span><select id="category"><option value="">Any category</option></select></label>
+          <label><span>WORKFLOW</span><select id="task"><option value="">Any workflow</option><option value="debugging">Debugging</option><option value="code-generation">Code generation</option><option value="architecture">Architecture</option><option value="review">Code review</option><option value="testing">Testing</option><option value="refactoring">Refactoring</option><option value="research">Research</option><option value="documentation">Documentation</option><option value="ui-generation">UI generation</option><option value="learning">Learning</option></select></label>
+          <label><span>LANGUAGE</span><select id="language"><option value="">Any language</option><option>Python</option><option>JavaScript</option><option>TypeScript</option><option>Go</option><option>Rust</option><option>Java</option><option>SQL</option><option>C#</option></select></label>
+          <label><span>FRAMEWORK</span><select id="framework"><option value="">Any framework</option><option value="nextjs">Next.js</option><option value="react">React</option><option value="fastapi">FastAPI</option><option value="django">Django</option><option value="node">Node.js</option></select></label>
+          <button id="clear-filters" class="clear-button" type="button">Reset filters</button>
+        </div>
+      </div>
+      <div id="compare-tray" class="compare-tray" hidden><span><b id="compare-count">0</b> tools selected</span><div><button id="clear-compare" class="clear-button" type="button">Clear selection</button><button id="open-compare" class="secondary-button" type="button">Compare selected ↗</button></div></div>
+      <div class="results-toolbar">
+        <p id="results-summary" aria-live="polite">Loading the directory…</p>
+        <div class="view-tools"><button id="saved-toggle" class="text-button" type="button" aria-pressed="false">♡ Saved <span id="saved-count">0</span></button><span class="toolbar-divider"></span><label class="sort-label">Sort <select id="sort"><option value="match">Best match</option><option value="name">Name A–Z</option></select></label></div>
+      </div>
+      <div id="results" class="tool-grid" aria-live="polite"></div>
+      <div id="empty-state" class="empty-state" hidden><span>⌕</span><h3>No exact match yet</h3><p>Try a broader task or remove one of the filters. We only show tools with a relevant catalog match.</p><button id="empty-reset" class="secondary-button" type="button">Clear all filters</button></div>
+      <p class="catalog-note">Recommendations are metadata-based starting points, not endorsements or guaranteed rankings. Always verify current features, pricing, and terms on the provider’s official site.</p>
+    </section>
+
+    <section class="playbooks" id="playbooks" aria-labelledby="playbooks-title">
+      <div class="section-heading">
+        <div><div class="eyebrow muted">READY-TO-USE WORKFLOWS</div><h2 id="playbooks-title">Start with a better prompt.</h2></div>
+        <label class="playbook-search"><span class="sr-only">Search playbooks</span><input id="playbook-query" type="search" placeholder="Search playbooks…" maxlength="120"></label>
+      </div>
+      <p class="playbook-intro">Practical, reusable briefs for common engineering tasks. Copy one, add your own context, and use it in the assistant you choose.</p>
+      <div id="playbook-grid" class="playbook-grid" aria-live="polite"></div>
+      <p id="copy-status" class="copy-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="how" id="how-it-works">
+      <div class="eyebrow muted">BUILT FOR PRACTICAL WORK</div>
+      <h2>Make the next decision<br><span>with more context.</span></h2>
+      <div class="how-grid">
+        <article><span class="step-number">01</span><h3>Describe the job</h3><p>Search in plain language or narrow by workflow, language, and framework.</p></article>
+        <article><span class="step-number">02</span><h3>See why it matches</h3><p>Every result explains which catalog attributes contributed to its match.</p></article>
+        <article><span class="step-number">03</span><h3>Choose your workflow</h3><p>Save useful tools, compare a shortlist, and continue at the official destination.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer><a class="brand footer-brand" href="#"><span class="brand-mark">D<span>·</span></span><span>devpilot</span></a><p>Independent discovery for developers. No provider affiliation implied.</p><a href="https://github.com/MOKOOLI/dev-workflow-agent" target="_blank" rel="noopener noreferrer">Open source foundation ↗</a></footer>
+  <dialog id="tool-dialog" class="compare-dialog tool-dialog" aria-labelledby="tool-dialog-title"><div class="dialog-head"><div><div class="eyebrow muted" id="tool-dialog-category">TOOL PROFILE</div><h2 id="tool-dialog-title">Tool details</h2></div><button id="close-tool" class="icon-button" aria-label="Close tool details">×</button></div><div id="tool-dialog-content"></div></dialog>
+  <dialog id="compare-dialog" class="compare-dialog"><div class="dialog-head"><div><div class="eyebrow muted">SHORTLIST</div><h2>Compare tools</h2></div><button id="close-compare" class="icon-button" aria-label="Close comparison">×</button></div><div id="compare-content"></div></dialog>
+</body>
+</html>

@@ -9,6 +9,7 @@ from mcp.server import MCPServer
 
 from dev_workflow_agent.analyzer import analyze_text
 from dev_workflow_agent.deployment import analyze_deployment_text, detect_deployment_provider
+from dev_workflow_agent.discovery import recommend_assistants
 from dev_workflow_agent.failure_memory import FailureMemory
 from dev_workflow_agent.patch_validation import validate_unified_diff
 from dev_workflow_agent.proposals import build_patch_proposals
@@ -43,6 +44,64 @@ def _lookup_findings(findings, provider: str) -> dict[str, Any]:
         if result["total_matches"]:
             matches[finding.rule_id] = {**result, "current_provider": provider}
     return matches
+
+
+
+@server.tool()
+def recommend_developer_ai(
+    query: str = "",
+    task: str = "",
+    language: str = "",
+    framework: str = "",
+    limit: int = 5,
+) -> dict[str, Any]:
+    """Recommend developer AI assistants using local catalog metadata only.
+
+    This tool makes no network or model API calls. Returned links point to
+    official provider destinations; provider subscriptions are not included.
+    """
+    if len(query) > 2000:
+        raise ValueError("query must not exceed 2000 characters.")
+    if not 1 <= limit <= 10:
+        raise ValueError("limit must be between 1 and 10.")
+    recommendations = recommend_assistants(
+        query,
+        task=task or None,
+        language=language or None,
+        framework=framework or None,
+        limit=limit,
+    )
+    return {
+        "count": len(recommendations),
+        "recommendations": [
+            {
+                "id": item.assistant.id,
+                "name": item.assistant.name,
+                "provider": item.assistant.provider,
+                "description": item.assistant.description,
+                "url": item.assistant.url,
+                "score": item.score,
+                "reasons": list(item.reasons),
+                "strengths": list(item.assistant.strengths),
+                "category": item.assistant.category,
+                "best_for": list(item.assistant.best_for),
+                "limitations": list(item.assistant.limitations),
+                "interfaces": list(item.assistant.interfaces),
+                "privacy": item.assistant.privacy,
+                "model_control": item.assistant.model_control,
+                "open_source": item.assistant.open_source,
+                "languages": sorted(item.assistant.languages),
+                "frameworks": sorted(item.assistant.frameworks),
+                "access": item.assistant.access,
+                "pricing": item.assistant.pricing,
+                "notes": item.assistant.notes,
+            }
+            for item in recommendations
+        ],
+        "method": "local_metadata_matching",
+        "uses_external_api": False,
+        "provider_subscription_included": False,
+    }
 
 
 @server.tool()
