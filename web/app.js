@@ -58,7 +58,8 @@
     $("#results").innerHTML = results.map(item => card(item.tool,item)).join("");
     $("#empty-state").hidden = results.length !== 0;
     $("#results").hidden = results.length === 0;
-    $("#compare-count")?.replaceChildren(document.createTextNode(String(state.compare.size)));
+    $("#compare-count").textContent = String(state.compare.size);
+    $("#compare-tray").hidden = state.compare.size === 0;
   };
   const updateCompare = () => {
     const selected = state.catalog.filter(tool => state.compare.has(tool.id));
@@ -83,6 +84,8 @@
     if (event.target.closest("#clear-filters") || event.target.closest("#empty-reset")) reset();
     if (event.target.closest("#saved-toggle")) { state.savedOnly=!state.savedOnly;render(); }
     if (event.target.closest("#close-compare")) $("#compare-dialog").close();
+    if (event.target.closest("#open-compare")) { updateCompare(); $("#compare-dialog").showModal(); }
+    if (event.target.closest("#clear-compare")) { state.compare.clear(); updateCompare(); render(); }
   });
   document.addEventListener("change", event => {
     if (event.target.matches("#task,#language,#framework,#sort")) render();
@@ -91,7 +94,7 @@
       if (event.target.checked && state.compare.size>=3) { event.target.checked=false;$("#results-summary").textContent="Compare up to three tools at a time.";return; }
       event.target.checked?state.compare.add(id):state.compare.delete(id);
       updateCompare();
-      if (state.compare.size) { $("#compare-dialog").showModal(); }
+      render();
     }
   });
   $("#query").addEventListener("input",render);
