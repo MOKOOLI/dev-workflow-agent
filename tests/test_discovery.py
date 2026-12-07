@@ -1,4 +1,7 @@
-import json\nfrom pathlib import Path\n\nfrom dev_workflow_agent.discovery import DEFAULT_CATALOG, recommend_assistants
+import json
+from pathlib import Path
+
+from dev_workflow_agent.discovery import DEFAULT_CATALOG, recommend_assistants
 
 
 def test_debugging_typescript_nextjs_ranks_coding_assistants():
