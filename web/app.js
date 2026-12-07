@@ -34,6 +34,17 @@
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const label = (value) => taskLabels[value] || value.replace(/-/g," ");
+  const matchesFilters = (tool, query, task, language, framework) => {
+    if (task && !tool.tasks.includes(task)) return false;
+    if (language && !tool.languages.includes(language)) return false;
+    if (framework && !tool.frameworks.includes(framework)) return false;
+    const queryTokens = [...new Set(tokenise(query))];
+    if (queryTokens.length) {
+      const metadata = new Set(tokenise([tool.name,tool.provider,tool.description,...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" ")));
+      if (!queryTokens.some(token => metadata.has(token))) return false;
+    }
+    return true;
+  };
   const card = (tool, match) => {
     const initial = escapeHtml(tool.name.slice(0,1).toUpperCase());
     const tags = [...tool.tasks.slice(0,2), ...tool.strengths.slice(0,1)].map(item => '<span class="tag">'+escapeHtml(label(item))+'</span>').join("");
@@ -47,7 +58,7 @@
     const task = $("#task").value;
     const language = normalise($("#language").value);
     const framework = $("#framework").value;
-    let results = state.catalog.map(tool => ({tool,...score(tool,query,task,language,framework)})).filter(item => item.points > 0);
+    let results = state.catalog.filter(tool => matchesFilters(tool,query,task,language,framework)).map(tool => ({tool,...score(tool,query,task,language,framework)}));
     if (state.savedOnly) results = results.filter(item => state.saved.has(item.tool.id));
     if ($("#sort").value === "name") results.sort((a,b) => a.tool.name.localeCompare(b.tool.name));
     else results.sort((a,b) => b.points-a.points || a.tool.name.localeCompare(b.tool.name));
