@@ -452,6 +452,14 @@ def recommend_assistants(
         if framework_value and framework_value in assistant.frameworks:
             score += 3
             reasons.append(f"relevant to {framework_value}")
+        task_tokens = _tokens(task_value.replace("-", " "))
+        focus_tokens = _tokens(" ".join((
+            assistant.category, " ".join(assistant.best_for), " ".join(assistant.strengths),
+        )))
+        focus_overlap = task_tokens & focus_tokens
+        if focus_overlap:
+            score += min(3, len(focus_overlap) * 2)
+            reasons.append("strong task focus: " + ", ".join(sorted(focus_overlap)))
 
         metadata = _tokens(" ".join((
             assistant.name, assistant.provider, assistant.description,
