@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (selector) => document.querySelector(selector);
-  const state = { catalog: [], saved: new Set(), compare: new Set(), savedOnly: false };
+  const state = { catalog: [], playbooks: [], saved: new Set(), compare: new Set(), savedOnly: false };
   const storageKey = "devpilot:saved:v1";
   const taskLabels = {
     debugging:"Debugging",architecture:"Architecture", "code-generation":"Code generation",
@@ -53,6 +53,12 @@
     const checked = state.compare.has(tool.id);
     return '<article class="tool-card"><div class="card-top"><div class="provider-mark" aria-hidden="true">'+initial+'</div><div class="card-actions"><button class="icon-button '+(saved?'active':'')+'" data-save="'+escapeHtml(tool.id)+'" aria-label="'+(saved?'Remove from saved':'Save')+' '+escapeHtml(tool.name)+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></div></div><h3>'+escapeHtml(tool.name)+'</h3><div class="provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+'</div><p class="tool-description">'+escapeHtml(tool.description)+'</p><div class="tag-row">'+tags+'</div>'+reasons+'<div class="card-bottom"><label class="compare-check"><input type="checkbox" data-compare="'+escapeHtml(tool.id)+'" '+(checked?'checked':'')+'> Compare</label><a class="official-link" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a></div></article>';
   };
+  const renderPlaybooks = () => {
+    const query = normalise($("#playbook-query").value);
+    const matches = state.playbooks.filter(item => !query || tokenise([item.title,item.category,item.description,...item.tools].join(" ")).some(token => token.includes(query) || query.includes(token)));
+    $("#playbook-grid").innerHTML = matches.map(item => '<article class="playbook-card"><div class="playbook-card-top"><span class="tag">'+escapeHtml(item.category)+'</span><span class="playbook-tool-count">'+item.tools.length+' suggested tools</span></div><h3>'+escapeHtml(item.title)+'</h3><p>'+escapeHtml(item.description)+'</p><div class="playbook-tools">'+item.tools.map(tool=>'<span>'+escapeHtml(tool)+'</span>').join("")+'</div><button class="copy-prompt" type="button" data-copy="'+escapeHtml(item.id)+'">Copy prompt <span>↗</span></button></article>').join("");
+    if (!matches.length) $("#playbook-grid").innerHTML = '<p class="playbook-empty">No playbooks match that search.</p>';
+  };
   const render = () => {
     const query = $("#query").value;
     const task = $("#task").value;
@@ -69,6 +75,7 @@
     $("#results").innerHTML = results.map(item => card(item.tool,item)).join("");
     $("#empty-state").hidden = results.length !== 0;
     $("#results").hidden = results.length === 0;
+    renderPlaybooks();
     $("#compare-count").textContent = String(state.compare.size);
     $("#compare-tray").hidden = state.compare.size === 0;
   };
@@ -97,6 +104,21 @@
     if (event.target.closest("#close-compare")) $("#compare-dialog").close();
     if (event.target.closest("#open-compare")) { updateCompare(); $("#compare-dialog").showModal(); }
     if (event.target.closest("#clear-compare")) { state.compare.clear(); updateCompare(); render(); }
+    const copyButton = event.target.closest("[data-copy]");
+    if (copyButton) {
+      const item = state.playbooks.find(entry => entry.id === copyButton.dataset.copy);
+      if (!item) return;
+      if (!navigator.clipboard || !navigator.clipboard.writeText) {
+        $("#copy-status").textContent = "Clipboard access is unavailable in this browser context. Open the site over HTTPS or localhost.";
+        return;
+      }
+      navigator.clipboard.writeText(item.prompt).then(() => {
+        $("#copy-status").textContent = "Copied: " + item.title;
+        copyButton.textContent = "Copied ✓";
+      }).catch(() => {
+        $("#copy-status").textContent = "Copy was blocked by the browser. Check clipboard permissions and try again.";
+      });
+    }
   });
   document.addEventListener("change", event => {
     if (event.target.matches("#task,#language,#framework,#sort")) render();
@@ -109,8 +131,14 @@
     }
   });
   $("#query").addEventListener("input",render);
+  $("#playbook-query").addEventListener("input",renderPlaybooks);
   $("#query").addEventListener("keydown",event=>{if(event.key==="Enter"){$("#results").scrollIntoView({behavior:"smooth",block:"start"});}});
   safeLoad();
+  fetch("playbooks.json").then(response=>{if(!response.ok)throw new Error("Playbook request failed");return response.json();}).then(data=>{
+    if(!Array.isArray(data))throw new Error("Playbook format is invalid");
+    state.playbooks=data.filter(item=>item&&typeof item.id==="string"&&typeof item.prompt==="string"&&item.prompt.length>100);
+    renderPlaybooks();
+  }).catch(()=>{ $("#playbook-grid").innerHTML='<p class="playbook-empty">Playbooks could not be loaded.</p>'; });
   fetch("catalog.json").then(response=>{if(!response.ok)throw new Error("Catalog request failed");return response.json();}).then(data=>{
     if(!Array.isArray(data))throw new Error("Catalog format is invalid");
     state.catalog=data.filter(item=>item&&typeof item.id==="string"&&typeof item.name==="string"&&typeof item.url==="string"&&/^https:\/\//.test(item.url));
