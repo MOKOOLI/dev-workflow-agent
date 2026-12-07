@@ -1,4 +1,4 @@
-from dev_workflow_agent.discovery import DEFAULT_CATALOG, recommend_assistants
+import json\nfrom pathlib import Path\n\nfrom dev_workflow_agent.discovery import DEFAULT_CATALOG, recommend_assistants
 
 
 def test_debugging_typescript_nextjs_ranks_coding_assistants():
@@ -42,3 +42,19 @@ def test_limit_is_validated():
         assert "limit" in str(exc)
     else:
         raise AssertionError("Expected invalid limit to fail")
+
+
+def test_web_catalog_stays_in_sync_with_python_discovery_catalog():
+    web_catalog = json.loads(
+        (Path(__file__).parents[1] / "web" / "catalog.json").read_text(encoding="utf-8")
+    )
+    python_by_id = {item.id: item for item in DEFAULT_CATALOG}
+    web_by_id = {item["id"]: item for item in web_catalog}
+    assert web_by_id.keys() == python_by_id.keys()
+    for assistant_id, assistant in python_by_id.items():
+        web_item = web_by_id[assistant_id]
+        assert web_item["url"] == assistant.url
+        assert set(web_item["tasks"]) == assistant.tasks
+        assert set(web_item["languages"]) == assistant.languages
+        assert set(web_item["frameworks"]) == assistant.frameworks
+        assert web_item["strengths"] == list(assistant.strengths)
