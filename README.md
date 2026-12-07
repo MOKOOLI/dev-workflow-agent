@@ -6,6 +6,17 @@ Dev Workflow Agent is an open-source developer workflow assistant. It starts wit
 
 > Status: early alpha. Findings are heuristic signals, not confirmed root causes. Analysis is read-only and does not modify repositories or execute generated fixes.
 
+
+## Developer AI discovery (DevPilot foundation)
+
+Dev Workflow Agent also includes an offline discovery engine for developers choosing an AI assistant for a specific task. The catalog currently covers ChatGPT, Claude, GitHub Copilot, Cursor, Gemini, Perplexity, v0, and Stack Overflow.
+
+The recommendation engine ranks tools by task, programming language, framework, and query terms, and explains each match. It does not call an AI model or send code, logs, or repository data to an external service.
+
+To use discovery from an MCP-compatible coding assistant, install the optional MCP extra and call the `recommend_developer_ai` tool. See [MCP setup and tools](docs/MCP.md).
+
+This is a discovery layer, not a reseller: provider subscriptions and usage are separate, and recommendations are metadata matches rather than universal quality rankings. The existing CI/deployment diagnostics remain available alongside this capability.
+
 ## Quick start
 
 Requires Python 3.11+.
