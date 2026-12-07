@@ -36,18 +36,22 @@
     if (task && tool.tasks.includes(task)) { points += 5; reasons.push("Matches " + (taskLabels[task] || task)); }
     if (language && tool.languages.includes(language)) { points += 3; reasons.push("Supports " + language); }
     if (framework && tool.frameworks.includes(framework)) { points += 3; reasons.push("Relevant to " + framework); }
-    const haystack = tokenise([tool.name,tool.provider,tool.description,...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" "));
+    const haystack = tokenise([tool.name,tool.provider,tool.description,tool.category,...(tool.best_for||[]),...(tool.interfaces||[]),...tool.tasks,...tool.languages,...tool.frameworks,...tool.strengths].join(" "));
     const queryTokens = [...new Set(tokenise(query))];
     const intents = [...new Set(queryTokens.map(token => queryIntents[token]).filter(Boolean))].filter(intent => tool.tasks.includes(intent));
     if (intents.length) { points += Math.min(8, intents.length * 4); reasons.push(...intents.map(intent => "Matches intent: " + (taskLabels[intent] || intent))); }
     const overlap = [...new Set(queryTokens.filter(token => haystack.includes(token)))];
-    if (overlap.length) { points += Math.min(4, overlap.length); reasons.push("Query match: " + overlap.slice(0,4).join(", ")); }
+    if (overlap.length) { points += Math.min(4, overlap.length); reasons.push("Catalog match: " + overlap.slice(0,4).join(", ")); }
+    const categoryTokens = [...new Set(tokenise([tool.category,...(tool.interfaces||[])].join(" ")))];
+    const categoryOverlap = queryTokens.filter(token => categoryTokens.includes(token));
+    if (categoryOverlap.length) { points += Math.min(2, categoryOverlap.length); reasons.push("Relevant tool type or interface: " + categoryOverlap.slice(0,2).join(", ")); }
     return { points, reasons };
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   const label = (value) => taskLabels[value] || value.replace(/-/g," ");
   const matchesFilters = (tool, query, task, language, framework) => {
     if (task && !tool.tasks.includes(task)) return false;
+    if ($("#category").value && tool.category !== $("#category").value) return false;
     if (language && !tool.languages.includes(language)) return false;
     if (framework && !tool.frameworks.includes(framework)) return false;
     const queryTokens = [...new Set(tokenise(query))];
@@ -64,7 +68,24 @@
     const reasons = match.reasons.length ? '<p class="match-reasons">'+match.reasons.map(escapeHtml).join(" · ")+'</p>' : '<p class="match-reasons">Catalog entry · explore official details</p>';
     const saved = state.saved.has(tool.id);
     const checked = state.compare.has(tool.id);
-    return '<article class="tool-card"><div class="card-top"><div class="provider-mark" aria-hidden="true">'+initial+'</div><div class="card-actions"><button class="icon-button '+(saved?'active':'')+'" data-save="'+escapeHtml(tool.id)+'" aria-label="'+(saved?'Remove from saved':'Save')+' '+escapeHtml(tool.name)+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></div></div><h3>'+escapeHtml(tool.name)+'</h3><div class="provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+'</div><p class="tool-description">'+escapeHtml(tool.description)+'</p><div class="tag-row">'+tags+'</div>'+reasons+'<div class="card-bottom"><label class="compare-check"><input type="checkbox" data-compare="'+escapeHtml(tool.id)+'" '+(checked?'checked':'')+'> Compare</label><a class="official-link" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a></div></article>';
+    return '<article class="tool-card"><div class="card-top"><div class="provider-mark" aria-hidden="true">'+initial+'</div><div class="card-actions"><button class="icon-button '+(saved?'active':'')+'" data-save="'+escapeHtml(tool.id)+'" aria-label="'+(saved?'Remove from saved':'Save')+' '+escapeHtml(tool.name)+'" aria-pressed="'+saved+'">'+(saved?'♥':'♡')+'</button></div></div><h3>'+escapeHtml(tool.name)+'</h3><div class="provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+'</div><p class="tool-description">'+escapeHtml(tool.description)+'</p><div class="tag-row">'+tags+'</div>'+reasons+'<div class="card-bottom"><button class="details-link" type="button" data-details="${escapeHtml(tool.id)}">View profile ↗</button><label class="compare-check"><input type="checkbox" data-compare="'+escapeHtml(tool.id)+'" '+(checked?'checked':'')+'> Compare</label><a class="official-link" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Official site ↗</a></div></article>';
+  };
+  const showToolDetails = (id) => {
+    const tool = state.catalog.find(item => item.id === id);
+    if (!tool) return;
+    $("#tool-dialog-category").textContent = String(tool.category || "TOOL PROFILE").toUpperCase();
+    $("#tool-dialog-title").textContent = tool.name;
+    const list = (items) => '<ul>'+items.map(item=>'<li>'+escapeHtml(item)+'</li>').join("")+'</ul>';
+    $("#tool-dialog-content").innerHTML =
+      '<p class="tool-detail-provider">'+escapeHtml(tool.provider)+' · '+escapeHtml(tool.access)+' · '+escapeHtml(tool.pricing)+'</p>'+
+      '<p class="tool-detail-description">'+escapeHtml(tool.description)+'</p>'+
+      '<div class="detail-grid"><section><h3>Best suited for</h3>'+list(tool.best_for||[])+'</section><section><h3>Strengths</h3>'+list(tool.strengths||[])+'</section>'+
+      '<section><h3>Limitations to consider</h3>'+list(tool.limitations||[])+'</section><section><h3>Interfaces</h3>'+list(tool.interfaces||[])+'</section></div>'+
+      '<div class="detail-meta"><div><b>Privacy note</b><p>'+escapeHtml(tool.privacy||"Review provider data controls before sharing code.")+'</p></div><div><b>Model control</b><p>'+escapeHtml(tool.model_control||"Check provider documentation.")+'</p></div>'+
+      '<div><b>Open source</b><p>'+((tool.open_source===true)?"Yes — verify the current license and project status.":"No / not identified as open source in this directory.")+'</p></div><div><b>Catalog review</b><p>'+escapeHtml(tool.last_reviewed||"Not recorded")+'</p></div></div>'+
+      '<a class="detail-official" href="'+escapeHtml(tool.url)+'" target="_blank" rel="noopener noreferrer">Visit official provider page ↗</a>'+
+      '<p class="detail-disclaimer">Editorial discovery notes only. Product capabilities, pricing, availability, licensing, and privacy terms can change. Verify important details with the provider before adopting a tool.</p>';
+    $("#tool-dialog").showModal();
   };
   const renderPlaybooks = () => {
     const query = normalise($("#playbook-query").value);
@@ -108,13 +129,16 @@
     ];
     host.innerHTML = '<table class="compare-table"><thead><tr><th>Attribute</th>'+selected.map(tool=>'<th>'+escapeHtml(tool.name)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(([name,get])=>'<tr><td>'+escapeHtml(name)+'</td>'+selected.map(tool=>'<td>'+escapeHtml(get(tool))+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
   };
-  const reset = () => { $("#query").value="";$("#task").value="";$("#language").value="";$("#framework").value="";state.savedOnly=false;render(); };
+  const reset = () => { $("#query").value="";$("#task").value="";$("#language").value="";$("#framework").value="";$("#category").value="";state.savedOnly=false;render(); };
   document.addEventListener("click", event => {
     const saveButton = event.target.closest("[data-save]");
     if (saveButton) { const id=saveButton.dataset.save;state.saved.has(id)?state.saved.delete(id):state.saved.add(id);persist();render();return; }
     if (event.target.closest("#clear-filters") || event.target.closest("#empty-reset")) reset();
     if (event.target.closest("#saved-toggle")) { state.savedOnly=!state.savedOnly;render(); }
     if (event.target.closest("#close-compare")) $("#compare-dialog").close();
+    if (event.target.closest("#close-tool")) $("#tool-dialog").close();
+    const detailButton = event.target.closest("[data-details]");
+    if (detailButton) showToolDetails(detailButton.dataset.details);
     if (event.target.closest("#open-compare")) { updateCompare(); $("#compare-dialog").showModal(); }
     if (event.target.closest("#clear-compare")) { state.compare.clear(); updateCompare(); render(); }
     const copyButton = event.target.closest("[data-copy]");
@@ -134,7 +158,7 @@
     }
   });
   document.addEventListener("change", event => {
-    if (event.target.matches("#task,#language,#framework,#sort")) render();
+    if (event.target.matches("#task,#language,#framework,#category,#sort")) render();
     if (event.target.matches("[data-compare]")) {
       const id=event.target.dataset.compare;
       if (event.target.checked && state.compare.size>=3) { event.target.checked=false;$("#results-summary").textContent="Compare up to three tools at a time.";return; }
