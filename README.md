@@ -192,3 +192,7 @@ Use least-privilege read-only tokens. Credentials are read from environment vari
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Project collaboration
+
+- **Project partner & collaborator:** [fatemengh79@gmail.com](mailto:fatemengh79@gmail.com)
